@@ -674,7 +674,10 @@ $("#zin").onclick=()=>setZoom(ZOOM+.5);$("#zout").onclick=()=>setZoom(ZOOM-.5);
 // ---------- geometria della carta ----------
 const LAND=[[0,0],[250,0],[232,60],[282,130],[240,200],[198,262],[150,330],[118,400],[168,470],[148,540],[200,610],[262,662],[332,720],[420,762],[520,790],[640,800],[760,828],[880,862],[905,900],[0,900]];
 const ISLANDS=[[[470,300],[540,278],[602,310],[592,372],[520,392],[462,356]],[[728,540],[792,528],[812,575],[762,602],[722,580]],[[1048,228],[1112,218],[1134,266],[1086,292],[1044,270]]];
-const lineX=y=>830+.2*y;
+// limite delle 12 miglia: scala 1' di latitudine = 1 miglio = 20 unità. Si misura dalla costa e dalle isole (le secche non contano).
+const MIGLIO=20,LIM12=(()=>{const S=LAND.slice(1,19),P=[];for(let i=0;i<S.length-1;i++)P.push([S[i],S[i+1]]);[ISLANDS[0],ISLANDS[1]].forEach(I=>I.forEach((p,i)=>P.push([p,I[(i+1)%I.length]])));const pts=[];P.forEach(([a,b])=>{for(let t=0;t<=1.0001;t+=.02)pts.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])});const D=12*MIGLIO,T=[];for(let y=0;y<=900;y+=2){let m=0;for(const[px,py]of pts){const d=Math.abs(y-py);if(d<=D)m=Math.max(m,px+Math.sqrt(D*D-d*d))}T.push(m)}return T})();
+const lineX=y=>{const f=Math.max(0,Math.min(900,y))/2,i=Math.floor(f),j=Math.min(i+1,450);return LIM12[i]+(LIM12[j]-LIM12[i])*(f-i)};
+const LIMP=Array.from({length:91},(_,k)=>`${k?"L":"M"}${lineX(k*10).toFixed(1)} ${k*10}`).join(" ");
 const CAP={x:200,y:404};
 function inPoly(x,y,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c}return c}
 function dSeg(px,py,[ax,ay],[bx,by]){const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy)));return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
@@ -751,7 +754,7 @@ function drawMap(){
  const band=(d,w,line,fill,dash="")=>`<path d="${d}" stroke="${line}" stroke-width="${w+3}" ${dash}/><path d="${d}" stroke="${fill}" stroke-width="${w}"/>`;
  const sea=`<defs><pattern id="wv" width="60" height="30" patternUnits="userSpaceOnUse"><path d="M0 15 q15 -8 30 0 t30 0" fill="none" stroke="#2f6f9312" stroke-width="2"/></pattern>
  <pattern id="town" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#e9d9a0"/><path d="M0 0 V8" stroke="#a8956a" stroke-width="2"/></pattern></defs>
- <rect width="1300" height="900" fill="#fbfdfe"/><path d="M${lineX(0)} 0 L${lineX(900)} 900 L1300 900 L1300 0Z" fill="#eaf2f7"/>
+ <rect width="1300" height="900" fill="#fbfdfe"/><path d="${LIMP} L1300 900 L1300 0Z" fill="#eaf2f7"/>
  <g fill="none" stroke-linejoin="round">${band(lp,330,"#9db8c8","#fbfdfe",'stroke-dasharray="10 6"')}${band(lp,190,"#7fa7bf","#e3f1f8")}${band(lp,110,"#6c9ab5","#c6e4f3")}${band(lp,52,"#5d8aa8","#a6d3ec")}
  ${isl.map(d=>band(d,120,"#9db8c8","#fbfdfe",'stroke-dasharray="10 6"')+band(d,70,"#7fa7bf","#e3f1f8")+band(d,40,"#6c9ab5","#c6e4f3")+band(d,18,"#5d8aa8","#a6d3ec")).join("")}</g>
  <rect width="1300" height="900" fill="url(#wv)"/>
@@ -761,11 +764,16 @@ function drawMap(){
  NODES.forEach(n=>{if(n.cap)return;[[n.x,n.y+53],[n.x+44,n.y+27]].forEach(([x,y],k)=>{if(R7()<.45)return;if(x<20||y<20||x>1285||y>885||isLand(x,y))return;if(nodeD(x,y)<26||Math.abs(x-lineX(y))<22||(x>1130&&y>730)||(x>1060&&y<90))return;
   const ld=landD(x,y);if(ld<14)return;const z=Math.max(1,Math.round(ld/(x>lineX(y)?2.2:5.5)+R7()*6-3));const sub=z<10&&R7()<.5?`<tspan font-size="9" dy="3">${Math.floor(R7()*9)+1}</tspan>`:"";
   snd+=`<text x="${x}" y="${y}" font-family="Lora,Georgia,serif" font-style="italic" font-size="12" fill="${INK}" opacity=".72" text-anchor="middle">${z}${sub}</text>`;if(R7()<.12)snd+=`<text x="${x}" y="${y+12}" font-family="Lora,Georgia,serif" font-style="italic" font-size="9" fill="${INK}" opacity=".6" text-anchor="middle">${SEAB[Math.floor(R7()*SEAB.length)]}</text>`})});
- // reticolo: meridiani e paralleli, scala dei primi sul bordo
- const lat=m=>`41°${String(32-m).padStart(2,"0")}'N`,lon=m=>`12°${String(38+m).padStart(2,"0")}'E`;
- let grat=`<g stroke="#8aa3b1" stroke-width=".8" opacity=".55">${[260,520,780,1040].map(x=>`<path d="M${x} 10 V890"/>`).join("")}${[225,450,675].map(y=>`<path d="M10 ${y} H1290"/>`).join("")}</g>`;
- grat+=`<g>${Array.from({length:33},(_,i)=>`<rect x="${i*40}" y="0" width="40" height="8" fill="${i%2?"#fff":INK}"/><rect x="${i*40}" y="892" width="40" height="8" fill="${i%2?"#fff":INK}"/>`).join("")}${Array.from({length:23},(_,i)=>`<rect x="0" y="${i*40}" width="8" height="40" fill="${i%2?"#fff":INK}"/><rect x="1292" y="${i*40}" width="8" height="40" fill="${i%2?"#fff":INK}"/>`).join("")}<rect x="0" y="0" width="1300" height="900" fill="none" stroke="${INK}" stroke-width="2"/></g>`;
- grat+=[260,520,780,1040].map((x,i)=>`<text x="${x+4}" y="22" font-family="Inter" font-size="11" fill="${INK}">${lon((i+1)*2)}</text>`).join("")+[225,450,675].map((y,i)=>`<text x="14" y="${y-4}" font-family="Inter" font-size="11" fill="${INK}">${lat((i+1)*2)}</text>`).join("");
+ // reticolo di Mercatore: 1' di latitudine = 1 miglio = 20 unità a 42° N; i primi di longitudine sono più corti (× cos lat)
+ const RAD=Math.PI/180,LAT0=42+20/60,LON0=14.5,KM=MIGLIO*Math.cos(41.96*RAD)*10800/Math.PI,Mf=f=>Math.log(Math.tan(Math.PI/4+f*RAD/2));
+ const gX=lo=>KM*(lo-LON0)*RAD,gY=la=>KM*(Mf(LAT0)-Mf(la));
+ const fmt=(v,h)=>{const t=Math.round(v*60),d=Math.floor(t/60);return `${d}°${String(t-d*60).padStart(2,"0")}'${h}`};
+ const LATS=[],LONS=[];for(let m=10;m<45;m+=10)LATS.push(LAT0-m/60);for(let m=10;gX(LON0+m/60)<1290;m+=10)LONS.push(LON0+m/60);
+ let grat=`<g stroke="#8aa3b1" stroke-width=".8" opacity=".55">${LONS.map(lo=>`<path d="M${gX(lo).toFixed(1)} 10 V890"/>`).join("")}${LATS.map(la=>`<path d="M10 ${gY(la).toFixed(1)} H1290"/>`).join("")}</g><g>`;
+ for(let m=0;gY(LAT0-m/60)<900;m++){const y1=gY(LAT0-m/60),y2=Math.min(900,gY(LAT0-(m+1)/60)),f=m%2?"#fff":INK;grat+=`<rect x="0" y="${y1.toFixed(1)}" width="8" height="${(y2-y1).toFixed(1)}" fill="${f}"/><rect x="1292" y="${y1.toFixed(1)}" width="8" height="${(y2-y1).toFixed(1)}" fill="${f}"/>`}
+ for(let m=0;gX(LON0+m/60)<1300;m++){const x1=gX(LON0+m/60),x2=Math.min(1300,gX(LON0+(m+1)/60)),f=m%2?"#fff":INK;grat+=`<rect x="${x1.toFixed(1)}" y="0" width="${(x2-x1).toFixed(1)}" height="8" fill="${f}"/><rect x="${x1.toFixed(1)}" y="892" width="${(x2-x1).toFixed(1)}" height="8" fill="${f}"/>`}
+ grat+=`<rect x="0" y="0" width="1300" height="900" fill="none" stroke="${INK}" stroke-width="2"/></g>`;
+ grat+=LONS.map(lo=>`<text x="${(gX(lo)+4).toFixed(1)}" y="22" font-family="Inter" font-size="11" fill="${INK}">${fmt(lo,"E")}</text>`).join("")+LATS.map(la=>`<text x="14" y="${(gY(la)-4).toFixed(1)}" font-family="Inter" font-size="11" fill="${INK}">${fmt(la,"N")}</text>`).join("");
  // fari e segnali con la loro caratteristica, come sulla carta
  const light=(x,y,ang,txt,anchor="start",dx=12,dy=-14)=>`<g transform="translate(${x} ${y})"><path d="M0 0 C-5 -12 -3 -26 0 -30 C3 -26 5 -12 0 0Z" fill="${MAG}" opacity=".85" transform="rotate(${ang})"/><circle r="4.5" fill="${INK}"/><circle r="1.6" fill="#fff"/><text x="${dx}" y="${dy}" font-family="Lora,Georgia,serif" font-style="italic" font-size="12" fill="${MAG}" text-anchor="${anchor}" stroke="#fbfdfe" stroke-width="3" paint-order="stroke">${txt}</text></g>`;
  const card=(x,y,type,txt)=>{const cones=type==="N"?`<path d="M-4 -24 L0 -31 L4 -24Z M-4 -32 L0 -39 L4 -32Z"/>`:`<path d="M-4 -31 L0 -24 L4 -31Z M-4 -39 L0 -32 L4 -39Z"/>`;const body=type==="N"?`<rect x="-5" y="-21" width="10" height="9" fill="#111"/><rect x="-5" y="-12" width="10" height="9" fill="#f2c500"/>`:`<rect x="-5" y="-21" width="10" height="9" fill="#f2c500"/><rect x="-5" y="-12" width="10" height="9" fill="#111"/>`;
@@ -778,21 +786,21 @@ function drawMap(){
  const marine=`${grat}${snd}
   ${wreck(wx,wy)}${rock(rx1,ry1)}${rock(ix-26,iy+8)}${rock(ix+20,iy+14)}${rock(286,135)}${rock(170,300)}${rock(152,566)}
   ${card(cx1,cy1,"N","Q")}${isoD(ix,iy,"Fl(2) 5s")}${anch(ax,ay)}${wreck(ex,ey)}
-  <path d="M${lineX(0)} 0 L${lineX(900)} 900" stroke="${MAG}" stroke-width="2.5" stroke-dasharray="16 6 3 6" opacity=".9"/>`;
+  <path d="${LIMP}" fill="none" stroke="${MAG}" stroke-width="2.5" stroke-dasharray="16 6 3 6" opacity=".9"/>`;
  const hillC=(cx,cy,rx,ry,h)=>[1,.7,.42].map((k,i)=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx*k}" ry="${ry*k}" fill="none" stroke="#b39a5f" stroke-width="1" opacity=".8"/>`).join("")+`<text x="${cx}" y="${cy+4}" font-family="Inter" font-size="10" fill="#8a7444" text-anchor="middle">${h}</text>`;
  const land=`<path d="${lp}" fill="#f4e4a8"/><path d="${lp}" fill="none" stroke="${INK}" stroke-width="2"/>
   ${hillC(70,170,95,70,"84")}${hillC(70,650,120,85,"112")}${hillC(330,860,160,40,"36")}
-  ${isl.map(d=>`<path d="${d}" fill="#f4e4a8" stroke="${INK}" stroke-width="2"/>`).join("")}
-  ${hillC(532,335,48,30,"46")}${hillC(766,565,26,18,"18")}${hillC(1090,256,30,20,"27")}
+  ${isl.map((d,k)=>k===2?`<path d="${d}" fill="#a6d3ec" stroke="${INK}" stroke-width="1.4" stroke-dasharray="2 3"/>${rock(1066,246)}${rock(1104,270)}`:`<path d="${d}" fill="#f4e4a8" stroke="${INK}" stroke-width="2"/>`).join("")}
+  ${hillC(532,335,48,30,"46")}${hillC(766,565,26,18,"18")}
   <path d="M40 340 L132 330 L140 470 L44 476Z" fill="url(#town)" stroke="#a8956a" stroke-width="1"/>
   <g stroke="${INK}" stroke-width="9" stroke-linecap="round" fill="none"><path d="M150 340 Q215 340 248 372"/><path d="M162 470 Q222 462 248 436"/></g>
   <g stroke="#cfc6b0" stroke-width="4" stroke-linecap="round" fill="none"><path d="M150 340 Q215 340 248 372"/><path d="M162 470 Q222 462 248 436"/></g>
-  ${light(250,372,95,"Fl(2) 6s 12m 9M","end",-14,-34)}${light(600,322,60,"Fl(2) 10s 32m 15M","start",10,24)}${light(1120,240,40,"Fl(3) 15s 40m 18M","middle",-30,30)}${light(240,438,140,"F.G","start",10,16)}
-  <g font-family="Lora,Georgia,serif" font-style="italic" fill="#5b4a26" text-anchor="middle"><text x="88" y="500" font-size="15">Porto del Golfo</text><text x="535" y="352" font-size="13">Isola Grande</text><text x="612" y="300" font-size="11.5">P.ta Faro</text><text x="766" y="620" font-size="11.5">Scoglio della Torre</text><text x="1090" y="310" font-size="12">Isola d'Altura</text><text x="170" y="112" font-size="12">Capo Libeccio</text><text x="105" y="${ay+6}" font-size="11.5">Cala dei</text><text x="105" y="${ay+20}" font-size="11.5">Pescatori</text></g>
+  ${light(250,372,95,"Fl(2) 6s 12m 9M","end",-14,-34)}${light(600,322,60,"Fl(2) 10s 32m 15M","start",10,24)}${light(1088,252,40,"Fl(3) 15s 20m 12M","middle",-30,30)}${light(240,438,140,"F.G","start",10,16)}
+  <g font-family="Lora,Georgia,serif" font-style="italic" fill="#5b4a26" text-anchor="middle"><text x="88" y="500" font-size="15">Porto del Golfo</text><text x="535" y="352" font-size="13">Isola Grande</text><text x="612" y="300" font-size="11.5">P.ta Faro</text><text x="766" y="620" font-size="11.5">Scoglio della Torre</text><text x="1090" y="310" font-size="12">Secca d'Altura</text><text x="170" y="112" font-size="12">Capo Libeccio</text><text x="105" y="${ay+6}" font-size="11.5">Cala dei</text><text x="105" y="${ay+20}" font-size="11.5">Pescatori</text></g>
   <text x="1270" y="44" text-anchor="end" font-family="Archivo Black" font-size="24" fill="${INK}" stroke="#fbfdfe" stroke-width="5" paint-order="stroke">ALTURA</text><text x="1270" y="64" text-anchor="end" font-family="Inter" font-weight="700" font-size="13" fill="${INK}" stroke="#fbfdfe" stroke-width="4" paint-order="stroke">domande più difficili</text><text x="1270" y="80" text-anchor="end" font-family="Inter" font-weight="700" font-size="13" fill="${INK}" stroke="#fbfdfe" stroke-width="4" paint-order="stroke">premi doppi</text>
-  <text transform="translate(${lineX(560)-14} 560) rotate(78)" font-family="Lora,Georgia,serif" font-style="italic" font-size="13" fill="${MAG}" stroke="#fbfdfe" stroke-width="3" paint-order="stroke">limite delle 12 miglia</text>
+  <text transform="translate(${lineX(560)-14} 560) rotate(${(Math.atan2(40,lineX(580)-lineX(540))*180/Math.PI).toFixed(1)})" font-family="Lora,Georgia,serif" font-style="italic" font-size="13" fill="${MAG}" stroke="#fbfdfe" stroke-width="3" paint-order="stroke">limite delle 12 miglia</text>
   <g class="gull" style="--d:38s"><path d="M0 0 q6 -6 12 0 q6 -6 12 0" fill="none" stroke="#5d7280" stroke-width="2" stroke-linecap="round"/></g>
-  <g font-family="Inter" fill="${INK}"><text x="22" y="36" font-size="11" font-weight="700">CARTA DEL GOLFO</text><text x="22" y="50" font-size="10">Profondità in metri · carta di fantasia</text></g>`;
+  <g font-family="Inter" fill="${INK}"><text x="22" y="36" font-size="11" font-weight="700">CARTA DEL GOLFO</text><text x="22" y="50" font-size="10">Profondità in metri · carta di fantasia</text><text x="22" y="63" font-size="10">Mercatore · 1′ di latitudine = 1 miglio</text></g>`;
  const land2=marine;
  const latLines=CAP?`<g class="lat"></g>`:"";
  const edges=NODES.flatMap((n,i)=>n.nb.filter(j=>j>i).map(j=>`<line x1="${n.x}" y1="${n.y}" x2="${NODES[j].x}" y2="${NODES[j].y}"/>`)).join("");
@@ -1239,8 +1247,8 @@ const SIMBOLI=[
  ["Ancoraggio",`<svg viewBox="-35 -23 70 46"><g stroke="#b0207a" stroke-width="2" fill="none" stroke-linecap="round"><circle cy="-10" r="3"/><path d="M0 -7 V9 M-6 -3 H6 M-9 3 Q-8 10 0 10 Q8 10 9 3"/></g></svg>`,"Zona di ancoraggio consigliata, in magenta."],
  ["Scandagli e isobate",`<svg viewBox="0 0 70 46"><path d="M0 34 Q35 16 70 30" stroke="#5d8aa8" fill="none" stroke-width="1.5"/><text x="20" y="22" font-family="Georgia" font-style="italic" font-size="13" fill="#1b2b33">7<tspan font-size="9" dy="3">4</tspan></text><text x="48" y="44" font-family="Georgia" font-style="italic" font-size="11" fill="#2f6f93">10</text></svg>`,"I numeri in corsivo sono le profondità in metri (7₄ = 7,4 m). Le isobate uniscono i punti di uguale profondità; più è azzurro, meno acqua c'è."],
  ["Natura del fondo",`<svg viewBox="0 0 70 46"><text x="35" y="30" text-anchor="middle" font-family="Georgia" font-style="italic" font-size="12" fill="#1b2b33">S M R Sh</text></svg>`,"S sabbia, M fango, R roccia, Sh conchiglie. Per ancorare il fondo migliore è sabbia o fango."],
- ["Limite delle 12 miglia",`<svg viewBox="0 0 70 46"><path d="M8 40 L62 6" stroke="#b0207a" stroke-width="2.5" stroke-dasharray="10 4 2 4"/></svg>`,"I limiti sulle carte sono in magenta. Oltre le 12 miglia dalla costa si naviga solo con la patente senza limiti."],
- ["Reticolo e scala",`<svg viewBox="0 0 70 46"><g>${[0,1,2,3,4,5].map(i=>`<rect x="${4+i*10}" y="18" width="10" height="7" fill="${i%2?"#fff":"#1b2b33"}" stroke="#1b2b33" stroke-width=".6"/>`).join("")}</g></svg>`,"Sul bordo la scala delle latitudini: 1 primo di latitudine = 1 miglio nautico. Le distanze si misurano sempre sul bordo laterale, alla stessa altezza."]];
+ ["Limite delle 12 miglia",`<svg viewBox="0 0 70 46"><path d="M8 40 L62 6" stroke="#b0207a" stroke-width="2.5" stroke-dasharray="10 4 2 4"/></svg>`,"I limiti sulle carte sono in magenta. Le 12 miglia si misurano dalla costa e da ogni isola: per questo la linea gira larga intorno all'Isola Grande e allo Scoglio della Torre (una secca invece non conta). Oltre si naviga solo con la patente senza limiti."],
+ ["Reticolo e scala",`<svg viewBox="0 0 70 46"><g>${[0,1,2,3,4,5].map(i=>`<rect x="${4+i*10}" y="18" width="10" height="7" fill="${i%2?"#fff":"#1b2b33"}" stroke="#1b2b33" stroke-width=".6"/>`).join("")}</g></svg>`,"La carta è in proiezione di Mercatore, come quelle vere: i primi di longitudine (bordo in alto) sono più corti di quelli di latitudine. Le distanze si misurano solo sulla scala laterale delle latitudini, alla stessa altezza: 1 primo = 1 miglio nautico."]];
 function legenda(){openModal(`<div class="qh" style="background:#1b2b33"><h3>Simboli della carta nautica</h3><span>come sulle carte vere</span></div><div class="qb"><p class="lvl">Sono i segni della pubblicazione internazionale INT1, che trovi sulle carte dell'Istituto Idrografico della Marina. Sulla carta del gioco li vedi tutti: impararli qui vuol dire riconoscerli all'esame.</p><div class="legs">${SIMBOLI.map(([t,sv,d])=>`<div class="leg">${sv}<div><b>${esc(t)}</b><span>${esc(d)}</span></div></div>`).join("")}</div><div class="qf"><button id="go">Chiudi</button></div></div>`);$("#go").focus();$("#go").onclick=closeModal}
 $("#legb").onclick=legenda;
 
