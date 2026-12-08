@@ -36,6 +36,12 @@ button:disabled{opacity:.4;cursor:default}
 .prt{margin-top:10px;background:#f4f9fb;border-left:4px solid #e3a805;padding:8px 10px;border-radius:8px;font-size:13.5px}.prt.ok{border-color:#2e9e5b}.sim{margin-top:8px}
 body.big{font-size:118%}body.big .qt{font-size:1.25em}body.big .sopts label,body.big .steps button,body.big .ar button{font-size:1.1em}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#tavolo{display:none;max-width:980px;margin:0 auto;padding:6px max(2.5vw,12px) 40px}#tavolo.on{display:block}
+.tpl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.tpc{display:flex;align-items:center;gap:8px;background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:6px 12px}.tpc.on{border-color:#d4343b;box-shadow:0 0 0 3px #d4343b33}.tpc .tb2{width:28px;height:28px;display:block}.tpc small{opacity:.7}
+.tcats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}.tcat{display:flex;flex-direction:column;align-items:center;gap:6px;color:#fff;font-weight:700;border:0;border-radius:14px;padding:16px 8px;font-size:15px;text-shadow:0 1px 2px #0006;min-height:92px}.tcat svg{border-radius:3px;box-shadow:0 0 0 2px #fff}
+.tlog{margin-top:14px;font-size:13px;opacity:.8;border-top:1px solid var(--line);padding-top:8px}
+.cmap{display:block;width:100%;max-height:46vh;border:1px solid #c9d6de;border-radius:8px;background:#fbfdfe;margin:8px 0}
+.ripl li{cursor:pointer}.ripl li.off{cursor:default}.ol li.ko{background:#fde2e2;border-color:#d4343b}.refl{margin:0 0 8px 18px;padding:0}.refl li{margin:3px 0}.serie{display:block;margin-top:4px;color:#2e9e5b;font-weight:700}
 </style>
 </head>
 <body>
@@ -107,6 +113,8 @@ select,input{font:16px Inter,sans-serif;min-height:44px;border:2px solid var(--l
     <div id="onl" style="margin-top:12px"></div>
     <button class="sec" id="tut" style="margin-top:8px;width:100%">Prima volta? Prima partita guidata (5 minuti)</button>
     <button class="sec" id="simx" style="margin-top:8px;width:100%">Simulazione dell'esame vero, da solo (formato ministeriale)</button>
+    <button class="sec" id="ripx" style="margin-top:8px;width:100%">Ripasso del giorno: 10 quiz, prima quelli sbagliati</button>
+    <button class="sec" id="tav" style="margin-top:8px;width:100%">Gioco da tavolo: tabellone di carta, l'app fa da mazziere</button>
   </div>
   <div class="pane how">
     <h2>Come si naviga</h2>
@@ -191,6 +199,7 @@ select,input{font:16px Inter,sans-serif;min-height:44px;border:2px solid var(--l
 .mis{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:14px}.mis span{color:var(--soft);flex:1 1 100%}.mis b{flex:1}
 .log{font-size:13px;color:var(--soft);padding:0 4px}.log div{padding:2px 0}
 </style>
+<section id="tavolo" aria-live="polite"></section>
 <section id="game">
   <div class="mapw"><div class="zoom"><button class="sec" id="zin" aria-label="Ingrandisci la carta">+</button><button class="sec" id="zout" aria-label="Rimpicciolisci la carta">−</button><button class="sec" id="legb" aria-label="Simboli della carta nautica" title="Simboli della carta" style="font-size:13px;font-weight:800">INT1</button></div><svg id="map" viewBox="0 0 1300 900" role="img" aria-label="Carta nautica di gioco"></svg><div class="banner" id="banner"></div><div class="coach" id="coach" role="status" aria-live="polite"></div></div>
   <aside class="side">
@@ -862,12 +871,12 @@ function renderLibro(){renderResume();
   const gr=grado(r.stelle||0),pc=gr.nx?Math.round(((r.stelle||0)-gr.g.s)/(gr.nx.s-gr.g.s)*100):100;
   return `<div class="lbp"><h3>${esc(r.name)}</h3><div class="grd"><b>${esc(gr.g.n)}</b> · ${r.stelle||0} stelle${gr.nx?` · ${gr.nx.s-(r.stelle||0)} a ${esc(gr.nx.n)}`:" · grado massimo"}<div class="gbar"><i style="width:${pc}%"></i></div></div><div class="note">${r.partite} partite · ${r.vittorie} vittorie · pagine dei diari ${pages}/21 · misteri ${r.misteri.length}/3</div>
   <div class="bars">${CATS.map((C,i)=>`<div class="br"><span>${esc(C.breve)}</span><b><i style="width:${pct[i]??0}%;background:${C.colore}"></i></b><em>${pct[i]===null?"–":pct[i]+"%"}</em></div>`).join("")}</div>
-  ${(()=>{const z=prontezza(r);return `<div class="prt ${z.ready?"ok":""}"><b>${z.ready?"Pronto per l'esame":"Verso l'esame"}</b> · quiz ministeriali visti ${z.seen} su ${z.tot}${z.last.length?` · ultime simulazioni ${z.last.map(x=>x.ok?"✔":"✘").join(" ")}`:" · nessuna simulazione ancora"}<br><small>Pronto quando superi 3 simulazioni di fila.</small></div><button class="sec sim" data-n="${esc(r.name)}" data-l="${r.lvl||2}">Simula l'esame vero</button>`})()}
+  ${(()=>{const z=prontezza(r);return `<div class="prt ${z.ready?"ok":""}"><b>${z.ready?"Pronto per l'esame":"Verso l'esame"}</b> · quiz ministeriali visti ${z.seen} su ${z.tot}${z.last.length?` · ultime simulazioni ${z.last.map(x=>x.ok?"✔":"✘").join(" ")}`:" · nessuna simulazione ancora"}<br><small>Pronto quando superi 3 simulazioni di fila.</small></div><button class="sec sim" data-n="${esc(r.name)}" data-l="${r.lvl||2}">Simula l'esame vero</button> <button class="sec ripb" data-n="${esc(r.name)}" data-l="${r.lvl||2}">Ripasso del giorno${r.rip&&r.rip.last===dayKey()?" ✔":""}</button>${r.rip&&r.rip.serie>1&&(r.rip.last===dayKey()||r.rip.last===dayKey(Date.now()-864e5))?`<small class="serie">Serie di ripasso: ${r.rip.serie} giorni di fila</small>`:""}`})()}
   ${cand&&cand.p<.75?`<p class="tip">Da ripassare: <b>${esc(CATS[cand.i].nome)}</b> (${Math.round(cand.p*100)}% su ${cand.t} domande).</p>`:""}
   <div class="chips">${BREVETTI.map(B=>`<span class="${r.brevetti.includes(B.id)?"on":""}" title="${esc(B.d)}">${esc(B.t)}</span>`).join("")}</div>
   ${r.partite?`<button class="sec agr" data-n="${esc(r.name)}" style="margin-top:10px">Attestato di grado</button>`:""}</div>`}).join("")}</div>
   <div class="acts" style="margin-top:12px"><button class="sec" id="lbclass">Vista classe</button><button class="sec" id="lbexp">Esporta</button><button class="sec" id="lbimp">Importa</button><button class="sec" id="lbreset">Azzera il libro di bordo</button></div>`;
- document.querySelectorAll(".sim").forEach(b=>b.onclick=()=>esameVero(b.dataset.n,+b.dataset.l,null));
+ document.querySelectorAll(".sim").forEach(b=>b.onclick=()=>esameVero(b.dataset.n,+b.dataset.l,null));document.querySelectorAll(".ripb").forEach(b=>b.onclick=()=>ripasso(b.dataset.n,+b.dataset.l));
  $("#lbclass").onclick=vistaClasse;$("#lbexp").onclick=esporta;$("#lbimp").onclick=importa;
  document.querySelectorAll(".agr").forEach(b=>b.onclick=()=>{const r=lbP(b.dataset.n);const gr=grado(r.stelle||0);attestato({name:r.name,titolo:"Attestato di grado",livello:gr.g.n,grado:gr.g.n,righe:[`ha raggiunto il grado di ${gr.g.n} con ${r.stelle||0} stelle`,`${r.partite} partite, ${r.vittorie} vittorie, ${r.misteri.length} misteri risolti`],dettagli:`${r.brevetti.length} brevetti su ${BREVETTI.length}`},null)});
  $("#lbreset").onclick=e=>{if(e.target.dataset.sure){LB={p:{}};lbSave();renderLibro()}else{e.target.dataset.sure="1";e.target.textContent="Sicuro? Tocca di nuovo per azzerare"}};
@@ -875,6 +884,7 @@ function renderLibro(){renderResume();
 function vistaClasse(){const ps=Object.values(LB.p).sort((a,b)=>a.name.localeCompare(b.name));
  openModal(`<div class="qh" style="background:#1d3f8f"><h3>Vista classe · ${ps.length} allievi</h3></div><div class="qb"><div class="scroll"><table class="cls"><thead><tr><th>Allievo</th>${CATS.map(C=>`<th title="${esc(C.nome)}">${esc(C.breve)}</th>`).join("")}<th>Partite</th><th>Quiz visti</th><th>Esami simulati</th><th>Da ripassare</th></tr></thead><tbody>${ps.map(r=>{const pc=r.cat.map(([o,t])=>t?Math.round(o/t*100):null);const w=r.cat.map(([o,t],i)=>({i,p:t?o/t:1,t})).filter(c=>c.t>=3).sort((a,b)=>a.p-b.p)[0];
   return `<tr><td><b>${esc(r.name)}</b></td>${pc.map(v=>`<td class="${v===null?"":v<60?"lo":v>=80?"hi":""}">${v===null?"–":v+"%"}</td>`).join("")}<td>${r.partite}</td><td>${(r.seen||[]).length}</td><td>${(()=>{const z=prontezza(r);return z.last.length?z.last.map(x=>x.ok?"✔":"✘").join(" ")+(z.ready?" · pronto":""):"–"})()}</td><td>${w&&w.p<.75?esc(CATS[w.i].breve):"–"}</td></tr>`}).join("")}</tbody></table></div>
+ ${(()=>{const D=quizDifficili(ps);return D.length?`<h4 style="margin:14px 0 6px">I quiz più sbagliati dalla classe</h4><div class="scroll" style="max-height:30vh"><table class="cls"><thead><tr><th>Allievi</th><th>Quiz</th><th>Risposta giusta</th><th>Dove si ripassa</th></tr></thead><tbody>${D.map(({x,k})=>`<tr><td>${k}</td><td><b>${esc(x[0])}</b> ${esc(x[2])}</td><td>${esc(x[3][x[4]])}</td><td>${esc((x[6]||"").replace(/«.*»/,""))}</td></tr>`).join("")}</tbody></table></div>`:""})()}
  <p class="note">Percentuali di risposte giuste per materia. Rosso sotto il 60%, verde dall'80%. Per raccogliere la classe su un solo dispositivo: ogni allievo usa «Esporta» e l'istruttore «Importa».</p><div class="qf"><button id="go">Chiudi</button></div></div>`);$("#go").onclick=closeModal}
 function esporta(){const t=JSON.stringify({rottaEsame:1,p:LB.p});openModal(`<div class="qh" style="background:#0c2a3a"><h3>Esporta il libro di bordo</h3></div><div class="qb"><p>Copia questo testo e invialo all'istruttore (per messaggio o email).</p><textarea id="ta" rows="8" style="width:100%;font:13px monospace">${esc(t)}</textarea><div class="qf"><button class="sec" id="cp">Copia</button><button id="go">Chiudi</button></div></div>`);
  $("#cp").onclick=async()=>{try{await navigator.clipboard.writeText(t);$("#cp").textContent="Copiato"}catch(e){$("#ta").select();$("#cp").textContent="Selezionato: copia a mano"}};$("#go").onclick=closeModal}
@@ -897,6 +907,7 @@ function renderMods(){const v=$("#regole").value,box=$("#mods");if(!box)return;b
  $("#regnote").textContent=v==="base"?"Regole base: vento, andature, domande, boe, Bollettino ed esame. Si spiega in 5 minuti: ideale per la prima partita in famiglia.":v==="complete"?"Tutte le regole: è la versione che prepara meglio all'esame.":"Scegli tu quali moduli usare."}
 $("#regole").onchange=renderMods;
 $("#simx").onclick=()=>{readSetup();const r=setupRows[0]||{};esameVero(r.name||"Allievo",r.lvl||2,null)};
+$("#tav").onclick=tavolo;$("#ripx").onclick=()=>{readSetup();const r=setupRows[0]||{};ripasso(r.name||"Allievo",r.lvl||2)};
 const MODULI=[["inc","Incroci e regole di rotta","chi dà la precedenza quando due barche si incontrano"],["porto","Canale del porto","segnali laterali all'uscita e al rientro"],["sfide","Sfide di bordo","nodi, manovre, fanali di notte e carteggio"],["meteo","Meteo e previsioni","il mare peggiora, il vento si prevede"],["barche","Tra barche","rubare il vento, soccorso, vento di ritorno"],["incarichi","Incarichi segreti","un obiettivo nascosto per ciascuno"]];
 const MODALL=()=>Object.fromEntries(MODULI.map(m=>[m[0],true]));
 function applyMods(){if(!G.mod.sfide)NODES.forEach(n=>{if(n.type==="nodo"||n.type==="cart")n.type="mare"})}
@@ -912,7 +923,7 @@ function begin(cfg){LAST=cfg;clearSave();const mode=cfg.mode;({M:NODES,cap:CAPID
  prologo()}
 
 const P=()=>G.pl[G.cur];
-function checkMissions(){G.pl.forEach(p=>{if(p.misDone||(p.st[p.mis.k]||0)<p.mis.n)return;p.misDone=true;p.vento=Math.min(6,p.vento+2);p.salv++;lbP(p.name).seg++;SFX.flag();banner(`Incarico segreto compiuto da ${p.name}: ${p.mis.t}! +2 Vento in tasca, +1 Salvagente`);log(`${p.name} compie l'incarico segreto`);checkBrevetti(p.name)})}
+function checkMissions(){if(G&&G.tavolo)return;G.pl.forEach(p=>{if(p.misDone||(p.st[p.mis.k]||0)<p.mis.n)return;p.misDone=true;p.vento=Math.min(6,p.vento+2);p.salv++;lbP(p.name).seg++;SFX.flag();banner(`Incarico segreto compiuto da ${p.name}: ${p.mis.t}! +2 Vento in tasca, +1 Salvagente`);log(`${p.name} compie l'incarico segreto`);checkBrevetti(p.name)})}
 const eligible=p=>G.mode!=="soccorso"&&p.fl.filter(Boolean).length>=G.need;
 function log(t){G.log.unshift(t);G.log=G.log.slice(0,7);$("#log").innerHTML=G.log.map(x=>`<div>${esc(x)}</div>`).join("")}
 function say(t){$("#msg").textContent=t;mirror()}
@@ -962,7 +973,7 @@ function renderSide(){
  $("#others").innerHTML=`<div class="lvl" style="margin-bottom:4px">Giro ${G.round}</div>`+G.pl.map((q,i)=>`<div class="op" style="${i===G.cur?"font-weight:700":""}"><span style="width:30px;height:30px">${boatIcon(q.col)}</span><b>${esc(q.name)}</b><small>${[G.mode==="soccorso"?(q.carry?"naufrago a bordo":""):q.fl.filter(Boolean).length+"/"+G.need+" bandiere","vento "+q.vento,q.skip?"fermo":""].filter(Boolean).join(" · ")}</small></div>`).join("");
  $("#pts").innerHTML=G.mp>0?`${G.mp}<small>punt${G.mp===1?"o":"i"} di navigazione</small>`:"";
 }
-function renderAll(){renderBoats();renderWind();renderSide();renderStory();mirror()}
+function renderAll(){if(G&&G.tavolo)return renderTavolo();renderBoats();renderWind();renderSide();renderStory();mirror()}
 function dieFace(n){const on={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]}[n]||[];$("#die").innerHTML=Array.from({length:9},(_,i)=>`<i style="visibility:${on.includes(i)?"visible":"hidden"}"></i>`).join("")}
 
 // ---------- turno ----------
@@ -1255,8 +1266,8 @@ $("#legb").onclick=legenda;
 // ---------- esame vero: formato ministeriale (DM 323/2021; D1: DM 27/11/2024) ----------
 const FORMATI={1:{nome:"Patente D1",prove:[{nome:"Prova a quiz D1",n:15,min:12,t:30,src:"L1"}]},
  2:{nome:"Patente entro 12 miglia a motore",prove:[{nome:"Quiz di carteggio nautico",n:5,min:4,t:20,src:"c2"},{nome:"Quiz base",n:20,min:16,t:30,src:"L2"}]},
- 3:{nome:"Patente senza limiti, vela e motore",prove:[{nome:"Prova di carteggio nautico",n:4,min:3,t:60,src:"c3"},{nome:"Quiz base",n:20,min:16,t:30,src:"L2"},{nome:"Quiz vela",n:5,min:4,t:15,src:"V"}],nota:"All'esame vero c'è anche il quiz integrativo senza limiti (5 quesiti, 15 risposte): non è ancora nel gioco. La prova di carteggio vera si fa sulla carta nautica: qui sono calcoli dello stesso tipo."}};
-function scheda(src,n){if(src==="c2"||src==="c3")return Array.from({length:n},()=>{const Q=genCarteggio(src==="c3"?3:2);const ord=shuffle([0,1,2]);return{q:Q.q,o:ord.map(k=>Q.o[k]),c:ord.indexOf(0),e:Q.e,ref:"Il Mare in Testa, Vol. I, cap. 8 «Il carteggio passo passo»"}});
+ 3:{nome:"Patente senza limiti, vela e motore",prove:[{nome:"Prova di carteggio nautico",n:4,min:3,t:60,src:"c3"},{nome:"Quiz base",n:20,min:16,t:30,src:"L2"},{nome:"Quiz vela",n:5,min:4,t:15,src:"V"}],nota:"All'esame vero c'è anche il quiz integrativo senza limiti (5 quesiti, 15 risposte): non è ancora nel gioco. La prova di carteggio vera si fa sulla carta nautica: qui trovi calcoli dello stesso tipo e misure di rotta, distanza e coordinate sulla carta del golfo."}};
+function scheda(src,n){if(src==="c2"||src==="c3")return Array.from({length:n},()=>{const Q=genCarteggio(src==="c3"?3:2);const ord=shuffle([0,1,2]);return{q:Q.q,svg:Q.svg,o:ord.map(k=>Q.o[k]),c:ord.indexOf(0),e:Q.e,ref:"Il Mare in Testa, Vol. I, cap. 8 «Il carteggio passo passo»"}});
  const L=src==="V"?QUIZ_MIN.V:src==="L1"?QUIZ_MIN.L1:QUIZ_MIN.L2;const by={};shuffle(L.slice()).forEach(x=>(by[x[1]]=by[x[1]]||[]).push(x));const ks=Object.keys(by);const out=[];let k=0;while(out.length<n&&ks.some(c=>by[c].length)){const c=ks[k++%ks.length];if(by[c].length)out.push(by[c].pop())}return shuffle(out).map(mini)}
 let EVT=null;
 function esameVero(name,lvl,done){const F=FORMATI[lvl]||FORMATI[2];const res=[];let i=0;
@@ -1264,7 +1275,7 @@ function esameVero(name,lvl,done){const F=FORMATI[lvl]||FORMATI[2];const res=[];
   <p class="lvl">Come all'esame: non vedi le soluzioni finché non consegni, e allo scadere del tempo la scheda si consegna da sola. Bisogna superare tutte le prove.${F.nota?" "+esc(F.nota):""}</p><div class="qf"><button class="sec" id="ann">Non ora</button><button id="go">Inizia la prima prova</button></div></div>`);
   $("#ann").onclick=()=>{closeModal();done&&done(null)};$("#go").onclick=prova};
  const prova=()=>{const P0=F.prove[i],Qs=scheda(P0.src,P0.n),ans=new Array(Qs.length).fill(-1);let left=P0.t*60;
-  openModal(`<div class="qh" style="background:#0c2a3a"><h3>${esc(P0.nome)}</h3><span id="evt">${P0.t}:00</span></div><div class="qb"><p class="lvl">${P0.n} quesiti · almeno ${P0.min} giuste · rispondi a tutti, poi consegna.</p><div class="sheet">${Qs.map((Q,k)=>`<div class="sq" id="sq${k}"><p class="qt"><b>${k+1}.</b> ${esc(Q.q)}</p>${Q.f&&QUIZ_FIGS[Q.f]?`<img class="qfig" src="${QUIZ_FIGS[Q.f]}" alt="Figura del quiz">`:""}<div class="sopts">${Q.o.map((o,j)=>`<label><input type="radio" name="s${k}" value="${j}"> ${esc(o)}</label>`).join("")}</div></div>`).join("")}</div><div class="qf"><span class="lvl" id="evc">0 di ${Qs.length} risposte date</span><button id="cons">Consegna</button></div></div>`);
+  openModal(`<div class="qh" style="background:#0c2a3a"><h3>${esc(P0.nome)}</h3><span id="evt">${P0.t}:00</span></div><div class="qb"><p class="lvl">${P0.n} quesiti · almeno ${P0.min} giuste · rispondi a tutti, poi consegna.</p><div class="sheet">${Qs.map((Q,k)=>`<div class="sq" id="sq${k}"><p class="qt"><b>${k+1}.</b> ${esc(Q.q)}</p>${Q.f&&QUIZ_FIGS[Q.f]?`<img class="qfig" src="${QUIZ_FIGS[Q.f]}" alt="Figura del quiz">`:""}${Q.svg||""}<div class="sopts">${Q.o.map((o,j)=>`<label><input type="radio" name="s${k}" value="${j}"> ${esc(o)}</label>`).join("")}</div></div>`).join("")}</div><div class="qf"><span class="lvl" id="evc">0 di ${Qs.length} risposte date</span><button id="cons">Consegna</button></div></div>`);
   const upd=()=>{$("#evc").textContent=`${ans.filter(a=>a>=0).length} di ${Qs.length} risposte date`};
   document.querySelectorAll(".sopts input").forEach(r=>r.onchange=()=>{ans[+r.name.slice(1)]=+r.value;upd()});
   clearInterval(EVT);EVT=setInterval(()=>{left--;const e=$("#evt");if(!e){clearInterval(EVT);return}e.textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;if(left<=60)e.style.color="#ffb3b3";if(left<=0){clearInterval(EVT);consegna()}},1000);
@@ -1287,7 +1298,7 @@ const fmtH=m=>{m=Math.round(m);const h=Math.floor(m/60)%24,mm=m%60;return `${Str
 const nf=(x,d=1)=>x.toFixed(d).replace(".",",");
 const LUOGHI=[["dal faro di Punta Faro","al faro di Punta Faro"],["dall'isola grande","all'isola grande"],["dallo scoglio della Torre","allo scoglio della Torre"],["dal porto del Golfo","al porto del Golfo"],["dalla boa d'altura","alla boa d'altura"],["da Cala dei Pescatori","a Cala dei Pescatori"],["da Capo Libeccio","a Capo Libeccio"]];
 function tre(ok,cands,fmt){const out=[fmt(ok)];for(const c of cands){const t=fmt(c);if(!out.includes(t))out.push(t);if(out.length===3)break}let k=1;while(out.length<3){const t=fmt(ok*(1+.15*k));if(!out.includes(t))out.push(t);k++}return out}
-function genCarteggio(lvl){const A=LUOGHI[rnd(7)],B=LUOGHI.filter(x=>x!==A)[rnd(6)],a=A[0],b=B[1],Cap=t=>t[0].toUpperCase()+t.slice(1);const t=lvl===3?rnd(4):rnd(3);
+function genCarteggio(lvl){if(lvl>=2&&Math.random()<(lvl===3?.25:.35))return carteggioCarta(lvl);const A=LUOGHI[rnd(7)],B=LUOGHI.filter(x=>x!==A)[rnd(6)],a=A[0],b=B[1],Cap=t=>t[0].toUpperCase()+t.slice(1);const t=lvl===3?rnd(4):rnd(3);
  if(t===0){const d=+(3+Math.random()*14).toFixed(1),v=[4,5,6,8,10,12][rnd(6)],h0=7*60+rnd(10)*30,min=d/v*60;const ok=fmtH(h0+min),w1=fmtH(h0+Math.floor(d/v)*60+Math.round((d/v%1)*100)),w2=fmtH(h0+v/d*60);
   return{q:`Partenza alle ${fmtH(h0)} ${a}, diretti ${b}. Distanza misurata sulla carta: ${nf(d)} miglia. Velocità: ${v} nodi. A che ora arrivi?`,o:tre(h0+min,[h0+Math.floor(d/v)*60+Math.round((d/v%1)*100),h0+v/d*60,h0+min+20,h0+min-15],fmtH),c:0,e:`Tempo = distanza ÷ velocità = ${nf(d)} ÷ ${v} = ${nf(d/v,2)} ore, cioè ${Math.round(min)} minuti. Attenzione: ${nf(d/v,2)} ore non sono ${Math.floor(d/v)} ore e ${Math.round((d/v%1)*100)} minuti.`}}
  if(t===1){const d=+(4+Math.random()*16).toFixed(1),v=[5,6,8,10][rnd(4)],c=[8,10,12,15,20,25][rnd(6)],tt=d/v,ok=c*tt*1.3;
@@ -1297,7 +1308,7 @@ function genCarteggio(lvl){const A=LUOGHI[rnd(7)],B=LUOGHI.filter(x=>x!==A)[rnd(
  const pb=[20,45,70,110,135,160,200,230,250,280,300,330][rnd(12)],dev=(rnd(2)?1:-1)*(1+rnd(5)),dec=(rnd(2)?1:-1)*(1+rnd(4)),pv=(pb+dev+dec+360)%360,sg=x=>(x>0?"+":"−")+Math.abs(x)+"° ("+(x>0?"Est":"Ovest")+")";
  return{q:`Prora bussola ${pb}°, deviazione ${sg(dev)}, declinazione ${sg(dec)}. Qual è la prora vera?`,o:tre(pv,[(pb-dev-dec+360)%360,(pb+dev-dec+360)%360,(pb-dev+dec+360)%360,(pv+10)%360],x=>Math.round(x)+"°"),c:0,e:`Pv = Pb + deviazione + declinazione, con i segni: Est positivo, Ovest negativo. ${pb} ${dev>0?"+":"−"} ${Math.abs(dev)} ${dec>0?"+":"−"} ${Math.abs(dec)} = ${pv}°.`}}
 function carteggio(){const p=P(),Q=genCarteggio(lvlAt(p));const ord=shuffle([0,1,2]);
- openModal(`<div class="qh" style="background:#0c2a3a"><h3>Carteggio</h3><span>${esc(p.name)}</span></div><div class="qb"><p class="qt">${esc(Q.q)}</p><p class="lvl">Come nella prova di carteggio d'esame: carta e matita sono ammesse. Il ripasso è nel Vol. I, cap. 8 «Il carteggio passo passo».</p><div class="steps">${ord.map(k=>`<button data-i="${k}">${esc(Q.o[k])}</button>`).join("")}</div><div id="after"></div></div>`);
+ openModal(`<div class="qh" style="background:#0c2a3a"><h3>Carteggio</h3><span>${esc(p.name)}</span></div><div class="qb"><p class="qt">${esc(Q.q)}</p>${Q.svg||""}<p class="lvl">Come nella prova di carteggio d'esame: carta e matita sono ammesse. Il ripasso è nel Vol. I, cap. 8 «Il carteggio passo passo».</p><div class="steps">${ord.map(k=>`<button data-i="${k}">${esc(Q.o[k])}</button>`).join("")}</div><div id="after"></div></div>`);
  document.querySelectorAll(".steps button").forEach(b=>b.onclick=()=>{const ok=+b.dataset.i===0;document.querySelectorAll(".steps button").forEach(x=>{x.disabled=true;if(+x.dataset.i===0)x.classList.add("done")});
   if(ok){SFX.ok();p.vento=Math.min(6,p.vento+2);p.salv++}else{SFX.ko();if(G.mode==="soccorso")G.storm++}log(`${p.name}: carteggio ${ok?"giusto":"sbagliato"}`);
   $("#after").innerHTML=`<p class="ex">${ok?"Calcolo giusto: +2 Vento in tasca e +1 Salvagente. ":"Non torna. "}${esc(Q.e)}</p><div class="qf"><button id="go">Continua</button></div>`;$("#go").focus();$("#go").onclick=()=>{closeModal();renderAll();acts([["Avanti",endTurn]])}})}
@@ -1444,6 +1455,102 @@ function renderStory(){const p=P();
  $("#story").innerHTML=`<div class="stt"><div><b>${esc(G.story.titolo)}</b><div class="lvl">Pagine trovate ${G.pages.size} di 7 · carta n. ${G.seed}</div></div><button class="sec" id="dia">Diario</button></div>
  ${!G.mod.incarichi?"":`<div class="mis"><span>Incarico segreto di ${esc(p.name)}${p.misDone?" · compiuto":""}</span>${p.remote?`<b>sul suo telefono</b>`:`${G.showMis?`<b>${esc(p.mis.t)}</b> <small>(${Math.min(p.st[p.mis.k]||0,p.mis.n)}/${p.mis.n})</small>`:""}<button class="sec" id="mis">${G.showMis?"Nascondi":"Il mio incarico"}</button>`}</div>`}`;
  $("#dia").onclick=diario;if($("#mis"))$("#mis").onclick=()=>{G.showMis=!G.showMis;renderStory()}}
+
+
+// ---------- carteggio sulla carta (proiezione di Mercatore, come il tabellone) ----------
+const MRAD=Math.PI/180,MLAT0=42+20/60,MLON0=14.5,MK=20*Math.cos(41.96*MRAD)*10800/Math.PI,MMf=f=>Math.log(Math.tan(Math.PI/4+f*MRAD/2));
+const mX=lo=>MK*(lo-MLON0)*MRAD,mY=la=>MK*(MMf(MLAT0)-MMf(la));
+const xyLL=(x,y)=>{const M=MMf(MLAT0)-y/MK;return[(2*Math.atan(Math.exp(M))-Math.PI/2)/MRAD,MLON0+x/MK/MRAD]};
+const fmtLL=(v,h)=>{const t=v*60,d=Math.floor(t/60),m=t-d*60;return `${d}°${m.toFixed(1).replace(".",",").padStart(4,"0")}′ ${h}`};
+// [nome, "da …", "a …", x, y]: punti che si trovano anche sul tabellone stampato
+const PUNTI=[["il faro del Porto","dal faro del Porto","al faro del Porto",250,372],["il faro di Punta Faro","dal faro di Punta Faro","al faro di Punta Faro",600,322],["il faro della Secca d'Altura","dal faro della Secca d'Altura","al faro della Secca d'Altura",1088,252],["lo Scoglio della Torre","dallo Scoglio della Torre","allo Scoglio della Torre",766,565],["Capo Libeccio","da Capo Libeccio","a Capo Libeccio",282,130],["l'ancoraggio di Cala dei Pescatori","dall'ancoraggio di Cala dei Pescatori","all'ancoraggio di Cala dei Pescatori",194,596],["il relitto sotto costa","dal relitto sotto costa","al relitto sotto costa",700,650],["il relitto d'altura","dal relitto d'altura","al relitto d'altura",1000,480]];
+function rottaCarta(a,b){const[la1,lo1]=xyLL(a[3],a[4]),[la2,lo2]=xyLL(b[3],b[4]);const C=(Math.atan2(b[3]-a[3],-(b[4]-a[4]))/MRAD+360)%360;
+ const d=Math.abs(Math.cos(C*MRAD))>.2?Math.abs((la2-la1)*60/Math.cos(C*MRAD)):Math.abs((lo2-lo1)*60*Math.cos((la1+la2)/2*MRAD));
+ return{C,d,dl:Math.hypot(b[3]-a[3],b[4]-a[4])/(MK*Math.PI/10800)}}
+function liberaRotta(a,b){const L=Math.hypot(b[3]-a[3],b[4]-a[4]);for(let k=1;k<100;k++){const t=k/100;if(t*L<45||(1-t)*L<45)continue;const x=a[3]+(b[3]-a[3])*t,y=a[4]+(b[4]-a[4])*t;if(inPoly(x,y,LAND)||ISLANDS.slice(0,2).some(I=>inPoly(x,y,I)))return false}return true}
+const COPPIE=(()=>{const o=[];PUNTI.forEach((a,i)=>PUNTI.forEach((b,j)=>{if(i!==j&&liberaRotta(a,b))o.push([a,b])}));return o})();
+const rv3=x=>String(Math.round((x+720)%360)%360).padStart(3,"0")+"°";
+function miniCarta(pts,line){const INK="#1b2b33";let g=`<rect width="1300" height="900" fill="#fbfdfe"/><path d="${landPath()}" fill="#f4e4a8" stroke="${INK}" stroke-width="2"/>`;
+ ISLANDS.forEach((I,k)=>{g+=k===2?`<path d="${smooth(I,true)}" fill="#a6d3ec" stroke="${INK}" stroke-width="2" stroke-dasharray="3 4"/>`:`<path d="${smooth(I,true)}" fill="#f4e4a8" stroke="${INK}" stroke-width="2"/>`});
+ g+=`<path d="${LIMP}" fill="none" stroke="#b0207a" stroke-width="3" stroke-dasharray="16 6 3 6" opacity=".7"/><g stroke="#8aa3b1" stroke-width="1.2">`;
+ for(let m=10;m<45;m+=10)g+=`<path d="M0 ${mY(MLAT0-m/60).toFixed(1)} H1300"/>`;for(let m=10;mX(MLON0+m/60)<1300;m+=10)g+=`<path d="M${mX(MLON0+m/60).toFixed(1)} 0 V900"/>`;g+=`</g>`;
+ for(let m=0;mY(MLAT0-m/60)<900;m++){const y1=mY(MLAT0-m/60),y2=Math.min(900,mY(MLAT0-(m+1)/60));g+=`<rect x="0" y="${y1.toFixed(1)}" width="14" height="${(y2-y1).toFixed(1)}" fill="${m%2?"#fff":INK}"/>`}
+ for(let m=0;mX(MLON0+m/60)<1300;m++){const x1=mX(MLON0+m/60),x2=Math.min(1300,mX(MLON0+(m+1)/60));g+=`<rect x="${x1.toFixed(1)}" y="0" width="${(x2-x1).toFixed(1)}" height="14" fill="${m%2?"#fff":INK}"/>`}
+ g+=`<rect width="1300" height="900" fill="none" stroke="${INK}" stroke-width="3"/>`;
+ for(let m=10;m<45;m+=10)g+=`<text x="22" y="${(mY(MLAT0-m/60)-6).toFixed(1)}" font-family="Inter" font-size="24" fill="${INK}">${fmtLL(MLAT0-m/60,"N").replace(",0","")}</text>`;
+ for(let m=10;mX(MLON0+m/60)<1220;m+=20)g+=`<text x="${(mX(MLON0+m/60)+6).toFixed(1)}" y="40" font-family="Inter" font-size="24" fill="${INK}">${fmtLL(MLON0+m/60,"E").replace(",0","")}</text>`;
+ if(line&&pts.length>1)g+=`<path d="M${pts[0][3]} ${pts[0][4]} L${pts[1][3]} ${pts[1][4]}" stroke="#555" stroke-width="3" stroke-dasharray="10 7"/>`;
+ pts.forEach((p,k)=>{g+=`<g transform="translate(${p[3]} ${p[4]})"><circle r="14" fill="none" stroke="#d4343b" stroke-width="5"/><circle r="4" fill="#d4343b"/><text x="20" y="-16" font-family="Archivo Black" font-size="40" fill="#d4343b" stroke="#fff" stroke-width="7" paint-order="stroke">${pts.length>1?"AB"[k]:"P"}</text></g>`});
+ return `<svg class="cmap" viewBox="0 0 1300 900" role="img" aria-label="Carta del golfo con i punti da misurare">${g}</svg>`}
+function carteggioCarta(lvl){
+ if(Math.random()<.3){const p=PUNTI[rnd(PUNTI.length)],[la,lo]=xyLL(p[3],p[4]),ok=`${fmtLL(la,"N")} · ${fmtLL(lo,"E")}`,dl=(rnd(2)?1:-1)*(3+rnd(4));
+  return{q:`Sulla carta del golfo: quali sono le coordinate del punto P, ${p[0]}?`,o:[ok,`${fmtLL(la+dl/60,"N")} · ${fmtLL(lo,"E")}`,`${fmtLL(la,"N")} · ${fmtLL(lo-dl/60,"E")}`],c:0,svg:miniCarta([p]),carta:true,
+   e:`La latitudine si legge sul bordo laterale, la longitudine su quello in alto o in basso: ${ok}. Sulle carte nautiche si scrive sempre prima la latitudine.`}}
+ const[A,B]=COPPIE[rnd(COPPIE.length)],R=rottaCarta(A,B),ok=`Rv ${rv3(R.C)} · ${nf(R.d)} M`;
+ return{q:`Sulla carta del golfo: rotta vera e distanza ${A[1]} (A) ${B[2]} (B)?`,o:[ok,`Rv ${rv3(R.C+180)} · ${nf(R.d)} M`,`Rv ${rv3(R.C)} · ${nf(R.dl)} M`],c:0,svg:miniCarta([A,B],true),carta:true,
+  e:`La rotta si misura con la squadretta: è l'angolo tra il meridiano (il Nord vero) e la linea da A verso B, in senso orario: ${rv3(R.C)}. ${rv3(R.C+180)} è la rotta opposta, per tornare da B ad A. La distanza si prende con il compasso e si riporta sulla scala delle latitudini (bordo laterale), alla stessa altezza: 1′ = 1 miglio, quindi ${nf(R.d)} miglia. Sulla scala delle longitudini verrebbe ${nf(R.dl)}: è l'errore più comune sulla carta di Mercatore.`}}
+
+// ---------- modalità Tavolo: tabellone di carta, l'app fa da mazziere ----------
+function tavolo(){readSetup();const pl=setupRows.filter(r=>!r.remote);
+ G={tavolo:true,mode:"tavolo",exam:$("#exs").value,qset:$("#qset").value,timer:+$("#tmr").value,decks:{},log:[],newB:[],mod:{},alt:[],ev:[],talt:false,cur:0,
+  pl:pl.map((r,i)=>({name:r.name,lvl:r.lvl,col:r.col||BOATCOL[i],vento:0,salv:99,bot:false,misDone:true,st:{ok:0,tot:0,streak:0,sc:0,inc_ok:0,nodi_ok:0,alt_ok:0,fuori_ok:0,tratti_max:0,vento_usati:0,flags_alt:0,cat1:0,cat3:0}}))};
+ G.pl.forEach(p=>{const r=lbP(p.name);r.last=Date.now();r.lvl=p.lvl});lbSave();ac();SFX.bell();
+ $("#setup").style.display="none";$("#tavolo").classList.add("on");renderTavolo();window.scrollTo(0,0)}
+function renderTavolo(){if(!G||!G.tavolo)return;const p=G.pl[G.cur],nx=G.pl[(G.cur+1)%G.pl.length],lv=Math.min(3,p.lvl+(G.talt?1:0));
+ const nq=G.qset==="min"?(lv===1?QUIZ_MIN.L1.length:QUIZ_MIN.L2.length+(lv===3?QUIZ_MIN.V.length:0)):null;
+ $("#tavolo").innerHTML=`<div class="pane"><h2>Al tavolo · l'app fa da mazziere</h2><p class="note">Giocate sul tabellone di carta con pedine, dado e freccia del vento. Quando una barca si ferma su una casella colorata o su una boa, toccate la materia: l'app pesca la domanda${nq?` tra i ${nq} quiz ministeriali`:""} del livello giusto, tiene il tempo, raccoglie le risposte di tutti e aggiorna il libro di bordo. Salvagenti e Vento in tasca restano quelli di cartone.</p>
+ <div class="tpl" role="group" aria-label="Di turno">${G.pl.map((q,i)=>`<button class="tpc ${i===G.cur?"on":""}" data-i="${i}"><span class="tb2">${boatIcon(q.col)}</span><b>${esc(q.name)}</b><small>${esc(LIVELLI[q.lvl-1].nome)}</small></button>`).join("")}</div>
+ <p class="qt" style="margin:12px 0 6px">Di turno: <b>${esc(p.name)}</b> · ${esc(LIVELLI[lv-1].nome)} ${"⚓".repeat(lv)}</p>
+ <label class="chk"><input type="checkbox" id="talt" ${G.talt?"checked":""}> La barca è in altura, oltre le 12 miglia: domanda di un livello in più</label>
+ <div class="tcats">${CATS.map((C,i)=>`<button class="tcat" data-c="${i}" style="background:${C.colore}"><svg viewBox="0 0 32 23" width="34" height="24" aria-hidden="true">${flag(C.bandiera,32).inner}</svg><span>${esc(C.nome)}</span></button>`).join("")}</div>
+ <div class="acts" style="margin-top:12px"><button class="sec" id="tboll">Bollettino del mare</button><button class="sec" id="tcart">Carteggio sulla carta</button><button class="sec" id="tesa">Esame in Capitaneria</button><button class="hot" id="tnext">Passa a ${esc(nx.name)}</button></div>
+ <div class="acts" style="margin-top:8px"><button class="sec" id="tfine">Fine partita</button><button class="sec" id="tesci">Esci senza salvare</button></div>
+ ${G.log.length?`<div class="tlog">${G.log.slice(0,8).map(t=>`<div>${esc(t)}</div>`).join("")}</div>`:""}</div>`;
+ document.querySelectorAll(".tpc").forEach(b=>b.onclick=()=>{G.cur=+b.dataset.i;G.talt=false;renderTavolo()});
+ $("#talt").onchange=e=>{G.talt=e.target.checked;renderTavolo()};
+ document.querySelectorAll(".tcat").forEach(b=>b.onclick=()=>quiz({cat:+b.dataset.c,lvl:lv,alt:G.talt,boa:false},()=>{G.talt=false;renderTavolo()}));
+ $("#tcart").onclick=tCarteggio;$("#tboll").onclick=tBollettino;$("#tesa").onclick=tEsame;
+ $("#tnext").onclick=()=>{G.cur=(G.cur+1)%G.pl.length;G.talt=false;renderTavolo()};
+ $("#tfine").onclick=tFine;$("#tesci").onclick=tEsci}
+function tBollettino(){const p=P(),alt=G.talt;let e;if(alt){if(!G.alt.length)G.alt=shuffle(ALTURA.map((_,i)=>i));e=ALTURA[G.alt.pop()]}else{if(!G.ev.length)G.ev=shuffle(EVENTI.map((_,i)=>i));e=EVENTI[G.ev.pop()]}SFX.bell();
+ const sf=e.a&&e.a.t==="sfida";openModal(`<div class="qh" style="background:${alt?"#7a1f24":"#0c2a3a"}"><h3>${alt?"Bollettino d'altura":"Bollettino del mare"}</h3><span>${esc(p.name)}</span></div><div class="qb"><h3 style="font-size:24px;margin-bottom:6px">${esc(e.titolo)}</h3><p>${esc(e.testo)}</p><p class="lvl">Applicate l'effetto sul tabellone.</p><div class="qf">${sf?`<button id="tsf">Rispondi alla domanda</button>`:""}<button ${sf?'class="sec"':""} id="go">Fatto</button></div></div>`);
+ G.log.unshift(`${p.name}: ${e.titolo}`);$("#go").focus();$("#go").onclick=()=>{closeModal();G.talt=false;renderTavolo()};if(sf)$("#tsf").onclick=()=>quiz({cat:e.a.cat,lvl:Math.min(3,p.lvl+(alt?1:0)),alt,title:e.titolo},()=>{G.talt=false;renderTavolo()})}
+function tCarteggio(){const p=P(),Q=carteggioCarta(p.lvl),ord=shuffle([0,1,2]);
+ openModal(`<div class="qh" style="background:#123b5c"><h3>Carteggio sulla carta</h3><span>${esc(p.name)}</span></div><div class="qb"><p class="qt">${esc(Q.q)}</p>${Q.svg}<p class="lvl">Misurate sul tabellone di carta, con goniometro e compasso, o con la striscia delle distanze (sono da ritagliare nel kit). Poi ${esc(p.name)} sceglie la risposta.</p><div class="steps">${ord.map(k=>`<button data-i="${k}">${esc(Q.o[k])}</button>`).join("")}</div><div id="after"></div></div>`);
+ document.querySelectorAll(".steps button").forEach(b=>b.onclick=()=>{const ok=+b.dataset.i===0;document.querySelectorAll(".steps button").forEach(x=>{x.disabled=true;if(+x.dataset.i===0)x.classList.add("done")});ok?SFX.ok():SFX.ko();
+  G.log.unshift(`${p.name}: carteggio sulla carta ${ok?"giusto":"sbagliato"}`);
+  $("#after").innerHTML=`<p class="ex">${ok?"Misura giusta: prendi 2 Vento in tasca e 1 Salvagente. ":"Non torna. "}${esc(Q.e)}</p><div class="qf"><button id="go">Continua</button></div>`;$("#go").focus();$("#go").onclick=()=>{closeModal();renderTavolo()}})}
+function tEsame(){const p=P();
+ if(G.exam==="ufficiale")return esameVero(p.name,p.lvl,r=>{closeModal();if(r!==null){G.log.unshift(`${p.name}: esame ${r?"superato":"non superato"}`);banner(r?`${p.name} è promosso!`:`${p.name} non passa: riprova al prossimo turno`);if(r)G.win=p.name}renderTavolo()});
+ const cats=shuffle([0,1,2,3,4,5,6]).slice(0,5);let k=0,err=0;
+ const next=()=>{if(k>=5||err>1){const ok=err<=1;G.log.unshift(`${p.name}: esame ${ok?"superato":"non superato"} (${err} errori)`);banner(ok?`${p.name} è promosso!`:`${p.name} non passa: riprova al prossimo turno`);if(ok){G.win=p.name;SFX.win();confetti(BOATCOL)}renderTavolo();return}
+  k++;quiz({cat:cats[k-1],lvl:p.lvl,solo:true,noSalv:true,title:`Esame in Capitaneria · ${k} di 5`},r=>{if(!r)err++;next()})};next()}
+function tFine(){openModal(`<div class="qh" style="background:#0c2a3a"><h3>Fine partita</h3></div><div class="qb"><p class="qt">Chi ha vinto?</p><div class="steps">${G.pl.map((q,i)=>`<button data-i="${i}" ${G.win===q.name?'class="done"':""}>${esc(q.name)}</button>`).join("")}<button data-i="-1">Nessuno</button></div><p class="lvl">La partita viene annotata nel libro di bordo di tutti.</p></div>`);
+ document.querySelectorAll(".steps button").forEach(b=>b.onclick=()=>{const w=+b.dataset.i;G.pl.forEach((q,i)=>{const r=lbP(q.name);r.partite++;r.last=Date.now();if(i===w)r.vittorie++;r.stelle=(r.stelle||0)+(i===w?3:1)+(q.st.ok>=5?1:0)});lbSave();G.pl.forEach(q=>checkBrevetti(q.name));closeModal();tEsci()})}
+function tEsci(){closeModal();G=null;$("#tavolo").classList.remove("on");$("#tavolo").innerHTML="";$("#setup").style.display="";renderSetup();renderLibro()}
+
+// ---------- ripasso del giorno: prima le domande sbagliate, poi quelle mai viste ----------
+let QIDX=null;const qById=id=>{if(!QIDX){QIDX={};[...QUIZ_MIN.L1,...QUIZ_MIN.L2,...QUIZ_MIN.V].forEach(x=>QIDX[x[0]]=x)}return QIDX[id]};
+const dayKey=(t=Date.now())=>new Date(t).toLocaleDateString("sv-SE");
+function ripasso(name,lvl){const R=lbP(name);lvl=lvl||R.lvl||2;const base=lvl===1?QUIZ_MIN.L1:QUIZ_MIN.L2.concat(lvl===3?QUIZ_MIN.V:[]);const inBase=new Set(base.map(x=>x[0]));
+ const w=[...new Set((R.wrong||[]).slice().reverse())].filter(id=>inBase.has(id)).slice(0,7).map(qById).filter(Boolean);
+ const seen=new Set(R.seen||[]),fresh=shuffle(base.filter(x=>!seen.has(x[0])&&!w.includes(x))),rest=fresh.length>=10?fresh:fresh.concat(shuffle(base.filter(x=>!w.includes(x))));
+ const Qs=w.concat(rest.slice(0,10-w.length)).map(x=>({...mini(x),cat:x[1],rip:w.includes(x)}));let i=0,good=0,nAns=0;const errs=[];
+ const show=()=>{const Q=Qs[i],TF=Q.o.length===2,ord=TF?[0,1]:shuffle(Q.o.map((_,k)=>k)),LET=TF?["V","F"]:["A","B","C","D"],C=CATS[Q.cat];let done=false;
+  openModal(`<div class="qh" style="background:${C.colore}"><h3>Ripasso del giorno · ${i+1} di ${Qs.length}</h3><span>${esc(name)} · ${esc(C.nome)}</span></div><div class="qb"><p class="qt">${esc(Q.q)}</p>${Q.f&&QUIZ_FIGS[Q.f]?`<img class="qfig" src="${QUIZ_FIGS[Q.f]}" alt="Figura del quiz ministeriale">`:""}<ul class="ol ripl">${ord.map((k,j)=>`<li data-k="${k}" tabindex="0" role="button"><b>${LET[j]}</b>${esc(Q.o[k])}</li>`).join("")}</ul><div class="lvl">${Q.rip?"<b>L'avevi sbagliata</b> · ":""}Quiz ministeriale ${esc(Q.id)} · tasti 1–${ord.length}</div><div id="after"></div></div>`);
+  const answer=k=>{if(done)return;done=true;KEY=null;const right=k===Q.c;document.querySelectorAll(".ripl li").forEach(li=>{const kk=+li.dataset.k;li.classList.add("off");if(kk===Q.c)li.classList.add("ok");else if(kk===k)li.classList.add("ko")});right?SFX.ok():SFX.ko();
+   nAns++;const rec=R.cat[Q.cat];if(rec){rec[1]++;if(right)rec[0]++}if(right)good++;else errs.push(Q);R.seen=R.seen||[];if(!R.seen.includes(Q.id))R.seen.push(Q.id);R.wrong=(R.wrong||[]).filter(x=>x!==Q.id);if(!right)R.wrong.push(Q.id);lbSave();
+   $("#after").innerHTML=`<p class="ex">${right?"Esatto. ":"Non proprio. "}${esc(Q.e||"")}</p>${Q.ref?`<div class="ref">Ripassa: ${esc(Q.ref)}</div>`:""}<div class="qf"><button class="sec" id="stop">Basta per oggi</button><button id="go">${i+1<Qs.length?"Avanti":"Fine del ripasso"}</button></div>`;$("#go").focus();$("#go").onclick=()=>{i++;i<Qs.length?show():fine()};$("#stop").onclick=fine};
+  document.querySelectorAll(".ripl li").forEach(li=>{li.onclick=()=>answer(+li.dataset.k);li.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();answer(+li.dataset.k)}}});
+  KEY=e=>{const n=+e.key;if(n>=1&&n<=ord.length)answer(ord[n-1])}};
+ const fine=()=>{const d=dayKey(),y=dayKey(Date.now()-864e5),rp=R.rip||{};if(rp.last!==d){rp.serie=rp.last===y?(rp.serie||0)+1:1;rp.last=d}rp.tot=(rp.tot||0)+1;R.rip=rp;R.last=Date.now();lbSave();
+  const refs=[...new Set(errs.map(Q=>Q.ref).filter(Boolean))];
+  openModal(`<div class="qh" style="background:#2e9e5b"><h3>Ripasso fatto: ${good} giuste su ${nAns}</h3><span>${esc(name)} · ${rp.serie} ${rp.serie===1?"giorno":"giorni di fila"}</span></div><div class="qb">${refs.length?`<h4 style="margin:0 0 6px">Da rileggere nel manuale «Il Mare in Testa»</h4><ul class="refl">${refs.map(r=>`<li>${esc(r.replace(/^Il Mare in Testa, /,""))}</li>`).join("")}</ul>`:`<p class="qt">Nessun errore: ottimo!</p>`}<p class="lvl">Domani il ripasso riparte dalle domande sbagliate. Bastano cinque minuti al giorno: la serie cresce e i quiz restano in testa.</p><div class="qf"><button id="go">Chiudi</button></div></div>`);$("#go").onclick=()=>{closeModal();renderLibro()}};
+ show()}
+
+// ---------- vista classe: i quiz più sbagliati ----------
+function quizDifficili(ps){const n={};ps.forEach(r=>[...new Set(r.wrong||[])].forEach(id=>{n[id]=(n[id]||0)+1}));
+ return Object.entries(n).filter(([id])=>qById(id)).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([id,k])=>({x:qById(id),k}))}
 
 renderSetup();renderLibro();renderOnline();renderMods();
 }
