@@ -640,14 +640,14 @@ const ALTURA=[
 
 // ---------- rete (gioco online) ----------
 // Server: inserire qui indirizzo e chiave pubblica del progetto Supabase. Vuoti = solo tra finestre dello stesso browser.
-const SUPA={url:"",key:""};
+const SUPA={url:"https://abeugvitzcxzvwofvsrc.supabase.co",key:"sb_publishable_3BT37xGTPDs4lAVfs0h3qg_ywq6zjKy"}; // chiave pubblica: fatta per stare nella pagina
 const loadScript=src=>new Promise((ok,ko)=>{const t=document.createElement("script");t.src=src;t.onload=ok;t.onerror=ko;document.head.appendChild(t)});
 async function netOpen(room,onMsg){
- if(SUPA.url&&SUPA.key){if(!window.supabase)await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js");
+ if(SUPA.url&&SUPA.key&&navigator.onLine!==false){try{if(!window.supabase)await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js");
   const c=window.supabase.createClient(SUPA.url,SUPA.key),ch=c.channel("rotta-"+room,{config:{broadcast:{self:false}}});
   ch.on("broadcast",{event:"m"},({payload})=>onMsg(payload));
-  await new Promise((ok,ko)=>{ch.subscribe(st=>{if(st==="SUBSCRIBED")ok();if(st==="CHANNEL_ERROR"||st==="TIMED_OUT")ko(st)})});
-  return{send:m=>ch.send({type:"broadcast",event:"m",payload:m}),close:()=>c.removeChannel(ch),kind:"server"}}
+  await new Promise((ok,ko)=>{const t=setTimeout(()=>ko("TIMEOUT"),9000);ch.subscribe(st=>{if(st==="SUBSCRIBED"){clearTimeout(t);ok()}if(st==="CHANNEL_ERROR"||st==="TIMED_OUT"){clearTimeout(t);ko(st)}})});
+  return{send:m=>ch.send({type:"broadcast",event:"m",payload:m}),close:()=>c.removeChannel(ch),kind:"server"}}catch(e){console.warn("Server online non raggiungibile, gioco solo su questo dispositivo:",e)}}
  const bc=new BroadcastChannel("rotta-"+room);bc.onmessage=e=>onMsg(e.data);return{send:m=>bc.postMessage(m),close:()=>bc.close(),kind:"locale"}}
 let NET=null,HOSTROOM=null,CLIENT=null,CURQ=null;
 const rid=()=>Math.random().toString(36).slice(2,10);
