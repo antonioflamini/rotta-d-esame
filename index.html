@@ -115,6 +115,7 @@ select,input{font:16px Inter,sans-serif;min-height:44px;border:2px solid var(--l
     <button class="sec" id="simx" style="margin-top:8px;width:100%">Simulazione dell'esame vero, da solo (formato ministeriale)</button>
     <button class="sec" id="ripx" style="margin-top:8px;width:100%">Ripasso del giorno: 10 quiz, prima quelli sbagliati</button>
     <button class="sec" id="tav" style="margin-top:8px;width:100%">Gioco da tavolo: tabellone di carta, l'app fa da mazziere</button>
+    <button class="sec" id="lbdx" style="margin-top:8px;width:100%">Classifica della Rotta del giorno: chi prende la patente in meno giri, oggi</button>
   </div>
   <div class="pane how">
     <h2>Come si naviga</h2>
@@ -257,6 +258,7 @@ select,input{font:16px Inter,sans-serif;min-height:44px;border:2px solid var(--l
 .tuth{background:#fffaf0;border-left:5px solid #c9a227;padding:8px 12px;border-radius:6px;font-size:14px;color:#3b2f1e}
 .rules h4{font-family:"Archivo Black";font-weight:400;font-size:16px;margin:14px 0 4px}.rules p{margin:0;font-size:15px}
 .cls{border-collapse:collapse;width:100%;font-size:14px}.cls th,.cls td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:right;white-space:nowrap}.cls th:first-child,.cls td:first-child{text-align:left}
+.lbt{display:flex;gap:6px;margin-bottom:10px}.lbt button{flex:1}.qb .code{font-family:"Archivo Black";font-size:22px;letter-spacing:3px}
 .cls td.lo{color:var(--red);font-weight:700}.cls td.hi{color:var(--ok);font-weight:700}.scroll{overflow-x:auto}
 .win{text-align:center;padding:26px 18px}.win h3{font-size:32px;margin:10px 0}
 .conf{position:fixed;top:-10px;width:10px;height:14px;z-index:20;pointer-events:none;animation:fall 2.2s ease-in forwards}
@@ -644,7 +646,7 @@ const SUPA={url:"https://abeugvitzcxzvwofvsrc.supabase.co",key:"sb_publishable_3
 const loadScript=src=>new Promise((ok,ko)=>{const t=document.createElement("script");t.src=src;t.onload=ok;t.onerror=ko;document.head.appendChild(t)});
 async function netOpen(room,onMsg){
  if(SUPA.url&&SUPA.key&&navigator.onLine!==false){try{if(!window.supabase)await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js");
-  const c=window.supabase.createClient(SUPA.url,SUPA.key),ch=c.channel("rotta-"+room,{config:{broadcast:{self:false}}});
+  const c=await getSupa(),ch=c.channel("rotta-"+room,{config:{broadcast:{self:false}}});
   ch.on("broadcast",{event:"m"},({payload})=>onMsg(payload));
   await new Promise((ok,ko)=>{const t=setTimeout(()=>ko("TIMEOUT"),9000);ch.subscribe(st=>{if(st==="SUBSCRIBED"){clearTimeout(t);ok()}if(st==="CHANNEL_ERROR"||st==="TIMED_OUT"){clearTimeout(t);ko(st)}})});
   return{send:m=>ch.send({type:"broadcast",event:"m",payload:m}),close:()=>c.removeChannel(ch),kind:"server"}}catch(e){console.warn("Server online non raggiungibile, gioco solo su questo dispositivo:",e)}}
@@ -874,18 +876,18 @@ function renderLibro(){renderResume();
   ${(()=>{const z=prontezza(r);return `<div class="prt ${z.ready?"ok":""}"><b>${z.ready?"Pronto per l'esame":"Verso l'esame"}</b> · quiz ministeriali visti ${z.seen} su ${z.tot}${z.last.length?` · ultime simulazioni ${z.last.map(x=>x.ok?"✔":"✘").join(" ")}`:" · nessuna simulazione ancora"}<br><small>Pronto quando superi 3 simulazioni di fila.</small></div><button class="sec sim" data-n="${esc(r.name)}" data-l="${r.lvl||2}">Simula l'esame vero</button> <button class="sec ripb" data-n="${esc(r.name)}" data-l="${r.lvl||2}">Ripasso del giorno${r.rip&&r.rip.last===dayKey()?" ✔":""}</button>${r.rip&&r.rip.serie>1&&(r.rip.last===dayKey()||r.rip.last===dayKey(Date.now()-864e5))?`<small class="serie">Serie di ripasso: ${r.rip.serie} giorni di fila</small>`:""}`})()}
   ${cand&&cand.p<.75?`<p class="tip">Da ripassare: <b>${esc(CATS[cand.i].nome)}</b> (${Math.round(cand.p*100)}% su ${cand.t} domande).</p>`:""}
   <div class="chips">${BREVETTI.map(B=>`<span class="${r.brevetti.includes(B.id)?"on":""}" title="${esc(B.d)}">${esc(B.t)}</span>`).join("")}</div>
-  ${r.partite?`<button class="sec agr" data-n="${esc(r.name)}" style="margin-top:10px">Attestato di grado</button>`:""}</div>`}).join("")}</div>
+  <button class="sec icl" data-n="${esc(r.name)}" style="margin-top:10px">${r.classe?"Classe "+esc(r.classe.codice)+(r.classe.h===firma(datiClasse(r))?" ✔":" · da inviare"):"Invia alla classe"}</button> ${r.partite?`<button class="sec agr" data-n="${esc(r.name)}" style="margin-top:10px">Attestato di grado</button>`:""}</div>`}).join("")}</div>
   <div class="acts" style="margin-top:12px"><button class="sec" id="lbclass">Vista classe</button><button class="sec" id="lbexp">Esporta</button><button class="sec" id="lbimp">Importa</button><button class="sec" id="lbreset">Azzera il libro di bordo</button></div>`;
  document.querySelectorAll(".sim").forEach(b=>b.onclick=()=>esameVero(b.dataset.n,+b.dataset.l,null));document.querySelectorAll(".ripb").forEach(b=>b.onclick=()=>ripasso(b.dataset.n,+b.dataset.l));
- $("#lbclass").onclick=vistaClasse;$("#lbexp").onclick=esporta;$("#lbimp").onclick=importa;
+ $("#lbclass").onclick=vistaClasse;document.querySelectorAll(".icl").forEach(b=>b.onclick=()=>inviaClasse(b.dataset.n));setTimeout(autoSync,1500);$("#lbexp").onclick=esporta;$("#lbimp").onclick=importa;
  document.querySelectorAll(".agr").forEach(b=>b.onclick=()=>{const r=lbP(b.dataset.n);const gr=grado(r.stelle||0);attestato({name:r.name,titolo:"Attestato di grado",livello:gr.g.n,grado:gr.g.n,righe:[`ha raggiunto il grado di ${gr.g.n} con ${r.stelle||0} stelle`,`${r.partite} partite, ${r.vittorie} vittorie, ${r.misteri.length} misteri risolti`],dettagli:`${r.brevetti.length} brevetti su ${BREVETTI.length}`},null)});
  $("#lbreset").onclick=e=>{if(e.target.dataset.sure){LB={p:{}};lbSave();renderLibro()}else{e.target.dataset.sure="1";e.target.textContent="Sicuro? Tocca di nuovo per azzerare"}};
 }
-function vistaClasse(){const ps=Object.values(LB.p).sort((a,b)=>a.name.localeCompare(b.name));
- openModal(`<div class="qh" style="background:#1d3f8f"><h3>Vista classe · ${ps.length} allievi</h3></div><div class="qb"><div class="scroll"><table class="cls"><thead><tr><th>Allievo</th>${CATS.map(C=>`<th title="${esc(C.nome)}">${esc(C.breve)}</th>`).join("")}<th>Partite</th><th>Quiz visti</th><th>Esami simulati</th><th>Da ripassare</th></tr></thead><tbody>${ps.map(r=>{const pc=r.cat.map(([o,t])=>t?Math.round(o/t*100):null);const w=r.cat.map(([o,t],i)=>({i,p:t?o/t:1,t})).filter(c=>c.t>=3).sort((a,b)=>a.p-b.p)[0];
+function vistaClasse(lista,titolo,extra){const ps=(Array.isArray(lista)?lista:Object.values(LB.p)).sort((a,b)=>a.name.localeCompare(b.name));
+ openModal(`<div class="qh" style="background:#1d3f8f"><h3>${esc(titolo||"Vista classe")} · ${ps.length} allievi</h3></div><div class="qb"><div class="scroll"><table class="cls"><thead><tr><th>Allievo</th>${CATS.map(C=>`<th title="${esc(C.nome)}">${esc(C.breve)}</th>`).join("")}<th>Partite</th><th>Quiz visti</th><th>Esami simulati</th><th>Da ripassare</th></tr></thead><tbody>${ps.map(r=>{const pc=r.cat.map(([o,t])=>t?Math.round(o/t*100):null);const w=r.cat.map(([o,t],i)=>({i,p:t?o/t:1,t})).filter(c=>c.t>=3).sort((a,b)=>a.p-b.p)[0];
   return `<tr><td><b>${esc(r.name)}</b></td>${pc.map(v=>`<td class="${v===null?"":v<60?"lo":v>=80?"hi":""}">${v===null?"–":v+"%"}</td>`).join("")}<td>${r.partite}</td><td>${(r.seen||[]).length}</td><td>${(()=>{const z=prontezza(r);return z.last.length?z.last.map(x=>x.ok?"✔":"✘").join(" ")+(z.ready?" · pronto":""):"–"})()}</td><td>${w&&w.p<.75?esc(CATS[w.i].breve):"–"}</td></tr>`}).join("")}</tbody></table></div>
  ${(()=>{const D=quizDifficili(ps);return D.length?`<h4 style="margin:14px 0 6px">I quiz più sbagliati dalla classe</h4><div class="scroll" style="max-height:30vh"><table class="cls"><thead><tr><th>Allievi</th><th>Quiz</th><th>Risposta giusta</th><th>Dove si ripassa</th></tr></thead><tbody>${D.map(({x,k})=>`<tr><td>${k}</td><td><b>${esc(x[0])}</b> ${esc(x[2])}</td><td>${esc(x[3][x[4]])}</td><td>${esc((x[6]||"").replace(/«.*»/,""))}</td></tr>`).join("")}</tbody></table></div>`:""})()}
- <p class="note">Percentuali di risposte giuste per materia. Rosso sotto il 60%, verde dall'80%. Per raccogliere la classe su un solo dispositivo: ogni allievo usa «Esporta» e l'istruttore «Importa».</p><div class="qf"><button id="go">Chiudi</button></div></div>`);$("#go").onclick=closeModal}
+ <p class="note">Percentuali di risposte giuste per materia. Rosso sotto il 60%, verde dall'80%. Per raccogliere la classe su un solo dispositivo: ogni allievo usa «Esporta» e l'istruttore «Importa». Oppure, a distanza, con la classe online.</p>${extra?extra.html:`<div class="qf"><button class="sec" id="clon">Classe online</button><button id="go">Chiudi</button></div>`}</div>`);$("#go").onclick=closeModal;if(extra)extra.bind();else $("#clon").onclick=classeOnline}
 function esporta(){const t=JSON.stringify({rottaEsame:1,p:LB.p});openModal(`<div class="qh" style="background:#0c2a3a"><h3>Esporta il libro di bordo</h3></div><div class="qb"><p>Copia questo testo e invialo all'istruttore (per messaggio o email).</p><textarea id="ta" rows="8" style="width:100%;font:13px monospace">${esc(t)}</textarea><div class="qf"><button class="sec" id="cp">Copia</button><button id="go">Chiudi</button></div></div>`);
  $("#cp").onclick=async()=>{try{await navigator.clipboard.writeText(t);$("#cp").textContent="Copiato"}catch(e){$("#ta").select();$("#cp").textContent="Selezionato: copia a mano"}};$("#go").onclick=closeModal}
 function importa(){openModal(`<div class="qh" style="background:#0c2a3a"><h3>Importa libri di bordo</h3></div><div class="qb"><p>Incolla qui il testo esportato da un allievo. Gli allievi già presenti vengono aggiornati, quelli nuovi aggiunti.</p><textarea id="ta" rows="8" style="width:100%;font:13px monospace"></textarea><p id="imsg" class="note"></p><div class="qf"><button class="sec" id="go">Chiudi</button><button id="ok">Unisci</button></div></div>`);
@@ -907,7 +909,7 @@ function renderMods(){const v=$("#regole").value,box=$("#mods");if(!box)return;b
  $("#regnote").textContent=v==="base"?"Regole base: vento, andature, domande, boe, Bollettino ed esame. Si spiega in 5 minuti: ideale per la prima partita in famiglia.":v==="complete"?"Tutte le regole: è la versione che prepara meglio all'esame.":"Scegli tu quali moduli usare."}
 $("#regole").onchange=renderMods;
 $("#simx").onclick=()=>{readSetup();const r=setupRows[0]||{};esameVero(r.name||"Allievo",r.lvl||2,null)};
-$("#tav").onclick=tavolo;$("#ripx").onclick=()=>{readSetup();const r=setupRows[0]||{};ripasso(r.name||"Allievo",r.lvl||2)};
+$("#tav").onclick=tavolo;$("#lbdx").onclick=()=>classificaOggi(document.querySelector("input[name=m]:checked").value,null);$("#ripx").onclick=()=>{readSetup();const r=setupRows[0]||{};ripasso(r.name||"Allievo",r.lvl||2)};
 const MODULI=[["inc","Incroci e regole di rotta","chi dà la precedenza quando due barche si incontrano"],["porto","Canale del porto","segnali laterali all'uscita e al rientro"],["sfide","Sfide di bordo","nodi, manovre, fanali di notte e carteggio"],["meteo","Meteo e previsioni","il mare peggiora, il vento si prevede"],["barche","Tra barche","rubare il vento, soccorso, vento di ritorno"],["incarichi","Incarichi segreti","un obiettivo nascosto per ciascuno"]];
 const MODALL=()=>Object.fromEntries(MODULI.map(m=>[m[0],true]));
 function applyMods(){if(!G.mod.sfide)NODES.forEach(n=>{if(n.type==="nodo"||n.type==="cart")n.type="mare"})}
@@ -1205,11 +1207,12 @@ function riepilogo(head){
  openModal(`<div class="win" style="text-align:left"><h3 style="text-align:center">${esc(head)}</h3><p class="note" style="text-align:center">Carta n. ${G.seed}${G.daily?" · Rotta del giorno":""} · ${esc(G.story.titolo)} · pagine trovate ${G.pages.size}/7</p>
  <div class="sum">${G.pl.map(q=>{const gr=grado(q.stelle);return `<div class="sr"><span style="width:32px;height:32px">${boatIcon(q.col)}</span><b>${esc(q.name)} · ${esc(gr.g.n)}</b><span>+${q.gain} stelle</span><span>${q.st.ok}/${q.st.tot} giuste · ${q.misDone?"incarico compiuto":"incarico mancato"}: ${esc(q.mis.t)}${gr.nx?` · ${gr.nx.s-q.stelle} stelle a ${esc(gr.nx.n)}`:""}</span></div>`}).join("")}</div>
  ${G.unl.length?`<p class="unl"><b>Sbloccato:</b> ${G.unl.map(esc).join(", ")}.</p>`:""}
- ${G.daily?`<p class="unl"><b>Rotta del giorno:</b> ${G.winner?`${esc(G.winner.name)} in ${G.round} giri`:"non conclusa"}. Record di oggi su questo dispositivo: ${LB.daily&&LB.daily[new Date().toISOString().slice(0,10)]?esc(LB.daily[new Date().toISOString().slice(0,10)].nome)+", "+LB.daily[new Date().toISOString().slice(0,10)].giri+" giri":"nessuno"}. <button class="sec" id="share">Copia il risultato</button></p>`:""}
+ ${G.daily?`<p class="unl"><b>Rotta del giorno:</b> ${G.winner?`${esc(G.winner.name)} in ${G.round} giri`:"non conclusa"}. Record di oggi su questo dispositivo: ${LB.daily&&LB.daily[new Date().toISOString().slice(0,10)]?esc(LB.daily[new Date().toISOString().slice(0,10)].nome)+", "+LB.daily[new Date().toISOString().slice(0,10)].giri+" giri":"nessuno"}. <button class="sec" id="share">Copia il risultato</button>${G.winner&&!G.winner.bot&&G.esito==="esame"&&G.mode!=="soccorso"&&!G.tut?` <button class="sec" id="lbsend">${G.lbSent?"In classifica ✔":"Metti nella classifica di oggi"}</button>`:""} <button class="sec" id="lbday">Classifica di oggi</button></p>`:""}
  ${G.newB.length?`<p><b>Nuovi brevetti:</b> ${G.newB.map(([n,t])=>esc(n)+" · "+esc(t)).join(", ")}</p>`:""}
  <p class="ref">Per allenarti sui quiz ufficiali: antonioflamini.github.io/il-mare-in-testa-simulatore</p>
  <div class="qf" style="justify-content:center">${G.winner||G.esito==="soccorso"?`<button class="hot" id="att">Attestato</button>`:""}<button class="sec" id="same">Rigioca la stessa carta</button><button id="again">Nuova partita</button></div></div>`);
  if($("#share"))$("#share").onclick=async()=>{const t=`Rotta d'Esame · Rotta del giorno ${new Date().toLocaleDateString("it-IT")}: ${G.winner?"patente in "+G.round+" giri":"tempesta"} (carta n. ${G.seed}). Gioca anche tu: antonioflamini.github.io/rotta-d-esame`;try{await navigator.clipboard.writeText(t);$("#share").textContent="Copiato"}catch(e){$("#share").textContent="Copia non disponibile"}};
+ if($("#lbsend"))$("#lbsend").onclick=()=>G.lbSent?classificaOggi(G.mode,riepilogo.bind(null,head)):inviaPunteggio(riepilogo.bind(null,head));if($("#lbday"))$("#lbday").onclick=()=>classificaOggi(G.mode,riepilogo.bind(null,head));
  $("#again").onclick=restart;if($("#att"))$("#att").onclick=()=>{const w=G.winner||P();attestato({name:w.name,titolo:G.esito==="soccorso"?"Attestato di Soccorritore":"Patente di Rotta d'Esame",livello:LIVELLI[w.lvl-1].nome,grado:grado(w.stelle).g.n,righe:[G.esito==="soccorso"?"ha riportato in salvo il naufrago del golfo":"ha superato l'esame in Capitaneria",`e risolto il mistero «${G.story.titolo}»`],dettagli:`Carta n. ${G.seed} · ${w.st.ok} risposte giuste su ${w.st.tot} · ${G.round} ${G.round===1?"giro":"giri"}`},riepilogo.bind(null,head))};$("#same").onclick=()=>{closeModal();const c=LAST;begin(c)}}
 function restart(){closeModal();clearSave();$("#game").classList.remove("on");$("#setup").style.display="";G=null;STREAKS.length=0;renderSetup();renderLibro()}
 
@@ -1551,6 +1554,105 @@ function ripasso(name,lvl){const R=lbP(name);lvl=lvl||R.lvl||2;const base=lvl===
 // ---------- vista classe: i quiz più sbagliati ----------
 function quizDifficili(ps){const n={};ps.forEach(r=>[...new Set(r.wrong||[])].forEach(id=>{n[id]=(n[id]||0)+1}));
  return Object.entries(n).filter(([id])=>qById(id)).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([id,k])=>({x:qById(id),k}))}
+
+// ---------- server gratuito (Supabase): classifica della Rotta del giorno e classe online ----------
+let SUPC=null;
+async function getSupa(){if(SUPC)return SUPC;if(!SUPA.url||!SUPA.key)throw new Error("offline");
+ if(!window.supabase)await Promise.race([loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"),new Promise((_,k)=>setTimeout(()=>k(new Error("lento")),9000))]);
+ SUPC=window.supabase.createClient(SUPA.url,SUPA.key,{auth:{persistSession:false,autoRefreshToken:false}});return SUPC}
+async function rpc(fn,args){const c=await getSupa();const{data,error}=await c.rpc(fn,args);if(error)throw new Error(error.message||"errore");return data}
+const msgErr=e=>{const m=(e&&e.message)||"";return /fetch|network|lento|offline|load|Failed/i.test(m)?"Server non raggiungibile: serve la connessione a internet.":/check constraint|violates/i.test(m)?"Dati non accettati: controlla il nome (da 1 a 16 caratteri).":m};
+const hhmm=t=>new Date(t).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
+const dataOra=t=>new Date(t).toLocaleString("it-IT",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+
+// --- classifica della Rotta del giorno ---
+const MODI_LB=[["rapida","Rapida"],["regata","Regata"],["completa","Completa"]];
+function classificaOggi(modo,back){if(!MODI_LB.some(m=>m[0]===modo))modo="rapida";
+ openModal(`<div class="qh" style="background:#1d3f8f"><h3>Classifica della Rotta del giorno · ${new Date().toLocaleDateString("it-IT",{day:"numeric",month:"long"})}</h3></div><div class="qb">
+ <div class="lbt">${MODI_LB.map(([k,t])=>`<button class="${k===modo?"":"sec"}" data-m="${k}">${t}</button>`).join("")}</div>
+ <div id="lbtab"><p class="note">Carico la classifica…</p></div>
+ <p class="note">Stessa carta e stesso mistero per tutti. Vince chi prende la patente in meno giri; a parità, chi ha più risposte giuste. Ogni giorno si riparte da zero.</p>
+ <div class="qf">${back?`<button class="sec" id="lbk">Indietro</button>`:""}<button id="go">Chiudi</button></div></div>`);
+ $("#go").onclick=closeModal;if(back)$("#lbk").onclick=back;
+ document.querySelectorAll(".lbt button").forEach(b=>b.onclick=()=>classificaOggi(b.dataset.m,back));
+ rpc("classifica_del_giorno",{p_giorno:dayKey(),p_modo:modo}).then(rows=>{const box=$("#lbtab");if(!box)return;
+  box.innerHTML=rows&&rows.length?`<div class="scroll"><table class="cls"><thead><tr><th>#</th><th>Nome</th><th>Giri</th><th>Risposte giuste</th><th>Ora</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td style="text-align:left"><b>${esc(r.nome)}</b></td><td>${r.giri}</td><td>${r.giuste}/${r.domande}</td><td>${hhmm(r.creato)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="note">Nessuno in classifica in modalità ${modo}, oggi. Puoi essere il primo.</p>`})
+ .catch(e=>{const box=$("#lbtab");if(box)box.innerHTML=`<p class="note">${esc(msgErr(e))}</p>`})}
+function inviaPunteggio(back){const w=G.winner;if(!w)return;
+ openModal(`<div class="qh" style="background:#1d3f8f"><h3>Metti nella classifica di oggi</h3></div><div class="qb">
+ <p>${esc(w.name)}: patente in ${G.round} ${G.round===1?"giro":"giri"}, ${w.st.ok} risposte giuste su ${w.st.tot}, modalità ${esc(G.mode)}.</p>
+ <label class="note" for="lbn">Nome che compare in classifica</label><input id="lbn" maxlength="16" value="${esc(w.name.slice(0,16))}" style="width:100%">
+ <p class="note">La classifica la vede chiunque giochi la Rotta del giorno: usa il nome di battesimo o un soprannome, mai nome e cognome. Si salvano solo nome, giri, risposte giuste e data.</p><p id="lbm" class="note"></p>
+ <div class="qf"><button class="sec" id="lbk">Indietro</button><button id="ok">Invia</button></div></div>`);
+ $("#lbk").onclick=back;
+ $("#ok").onclick=async()=>{const n=$("#lbn").value.trim().slice(0,16);if(!n){$("#lbm").textContent="Scrivi un nome.";return}
+  $("#ok").disabled=true;$("#lbm").textContent="Invio…";
+  try{await rpc("invia_punteggio",{p_giorno:dayKey(),p_modo:G.mode,p_nome:n,p_giri:G.round,p_giuste:w.st.ok,p_domande:w.st.tot});G.lbSent=true;classificaOggi(G.mode,back)}
+  catch(e){$("#ok").disabled=false;$("#lbm").textContent=msgErr(e)}}}
+
+// --- classe online: l'istruttore ---
+const CLK="rotta-esame-classe";
+const clLoad=()=>{try{return JSON.parse(localStorage.getItem(CLK))}catch(e){return null}};
+const clSave=v=>{try{v?localStorage.setItem(CLK,JSON.stringify(v)):localStorage.removeItem(CLK)}catch(e){}};
+function classeOnline(){const C=clLoad();
+ if(C){openModal(`<div class="qh" style="background:#1d3f8f"><h3>Classe online · ${esc(C.nome)}</h3></div><div class="qb">
+  <p>Codice della classe: <b class="code">${esc(C.codice)}</b> · lo dai agli allievi.</p>
+  <p>Chiave dell'istruttore: <b class="code" id="ck">••••••••</b> <button class="sec" id="cks">Mostra</button><br><small>Serve solo a te per vedere la classe da un altro dispositivo. Non darla agli allievi.</small></p>
+  <p class="note">Ogni allievo apre il proprio libro di bordo, tocca «Invia alla classe» e scrive il codice. Il libro si aggiorna da solo quando torna online.</p><p id="clm" class="note"></p>
+  <div class="qf"><button class="sec" id="cld">Dimentica su questo dispositivo</button><button class="sec" id="go">Chiudi</button><button id="ok">Apri la classe</button></div></div>`);
+  $("#go").onclick=closeModal;$("#ok").onclick=()=>apriClasse(C);
+  $("#cks").onclick=()=>{$("#ck").textContent=C.chiave;$("#cks").remove()};
+  $("#cld").onclick=e=>{if(e.target.dataset.sure){clSave(null);classeOnline()}else{e.target.dataset.sure=1;e.target.textContent="Hai annotato la chiave? Tocca di nuovo"}};return}
+ openModal(`<div class="qh" style="background:#1d3f8f"><h3>Classe online</h3></div><div class="qb">
+  <p>Gli allievi inviano il loro libro di bordo con un codice; tu vedi la classe intera da qualsiasi dispositivo, con la tua chiave. È gratuito.</p>
+  <h4 style="margin:10px 0 4px">Nuova classe</h4><input id="cln" maxlength="40" placeholder="Nome della classe, es. Corso patente autunno" style="width:100%"><div class="qf" style="justify-content:flex-start"><button id="clc">Crea la classe</button></div>
+  <h4 style="margin:14px 0 4px">Ho già una classe</h4><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="clk1" maxlength="6" placeholder="Codice" style="width:8em;text-transform:uppercase"><input id="clk2" maxlength="32" placeholder="Chiave dell'istruttore" style="flex:1;min-width:12em"></div><div class="qf" style="justify-content:flex-start"><button class="sec" id="cll">Collega questo dispositivo</button></div>
+  <p class="note">Sul server finiscono solo nome (o soprannome) e progressi di gioco degli allievi: percentuali per materia, partite, simulazioni, quiz sbagliati. Niente email, niente cognomi.</p><p id="clm" class="note"></p>
+  <div class="qf"><button id="go">Chiudi</button></div></div>`);
+ $("#go").onclick=closeModal;
+ $("#clc").onclick=async()=>{const n=$("#cln").value.trim();if(!n){$("#clm").textContent="Scrivi il nome della classe.";return}$("#clc").disabled=true;$("#clm").textContent="Creo la classe…";
+  try{const d=await rpc("crea_classe",{p_nome:n});const r=Array.isArray(d)?d[0]:d;const C={codice:r.codice,chiave:r.chiave,nome:n};clSave(C);
+   openModal(`<div class="qh" style="background:#1d3f8f"><h3>Classe creata · ${esc(n)}</h3></div><div class="qb"><p>Codice per gli allievi: <b class="code">${esc(C.codice)}</b></p><p>Chiave dell'istruttore: <b class="code">${esc(C.chiave)}</b></p><p class="tip">Annota la chiave adesso, su carta o in un posto sicuro: senza chiave la classe non si può più aprire e nessuno può recuperarla.</p><div class="qf"><button class="sec" id="cp">Copia codice e chiave</button><button id="ok">Ho annotato la chiave</button></div></div>`);
+   $("#cp").onclick=async()=>{try{await navigator.clipboard.writeText(`Rotta d'Esame · classe ${n}\nCodice: ${C.codice}\nChiave istruttore: ${C.chiave}`);$("#cp").textContent="Copiato"}catch(e){$("#cp").textContent="Copia a mano"}};$("#ok").onclick=classeOnline}
+  catch(e){$("#clc").disabled=false;$("#clm").textContent=msgErr(e)}};
+ $("#cll").onclick=async()=>{const c=$("#clk1").value.trim().toUpperCase(),k=$("#clk2").value.trim();if(!c||!k){$("#clm").textContent="Scrivi codice e chiave.";return}$("#clm").textContent="Controllo…";
+  try{await rpc("vedi_classe",{p_codice:c,p_chiave:k});const n=await rpc("nome_classe",{p_codice:c});clSave({codice:c,chiave:k,nome:n||c});classeOnline()}catch(e){$("#clm").textContent=msgErr(e)}}}
+function apriClasse(C){openModal(`<div class="qh" style="background:#1d3f8f"><h3>Classe online · ${esc(C.nome)}</h3></div><div class="qb"><p class="note">Carico i libri di bordo…</p><div class="qf"><button id="go">Chiudi</button></div></div>`);$("#go").onclick=closeModal;
+ rpc("vedi_classe",{p_codice:C.codice,p_chiave:C.chiave}).then(rows=>{rows=rows||[];
+  const ps=rows.map(x=>{const d=x.dati||{};return{name:x.nome,cat:Array.isArray(d.cat)?d.cat:CATS.map(()=>[0,0]),partite:d.partite||0,vittorie:d.vittorie||0,stelle:d.stelle||0,lvl:d.lvl||2,seen:{length:d.seen||0},sims:Array.isArray(d.sims)?d.sims:[],wrong:Array.isArray(d.wrong)?d.wrong:[],agg:x.aggiornato}});
+  vistaClasse(ps,`Classe ${C.codice} · ${C.nome}`,{html:`<p class="note">Ultimi invii: ${ps.length?ps.slice().sort((a,b)=>new Date(b.agg)-new Date(a.agg)).slice(0,6).map(r=>`${esc(r.name)} ${dataOra(r.agg)}`).join(" · "):"nessuno ancora. Dai agli allievi il codice "+esc(C.codice)+"."}</p>
+   ${ps.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="clsel">${ps.map(r=>`<option>${esc(r.name)}</option>`).join("")}</select><button class="sec" id="clrm">Togli dalla classe</button></div>`:""}<p id="clm" class="note"></p>
+   <div class="qf"><button class="sec" id="clx">Elimina la classe</button><button class="sec" id="clb">Indietro</button><button class="sec" id="clr">Aggiorna</button><button id="go">Chiudi</button></div>`,
+   bind(){$("#clb").onclick=classeOnline;$("#clr").onclick=()=>apriClasse(C);
+    if($("#clrm"))$("#clrm").onclick=async e=>{const n=$("#clsel").value;if(e.target.dataset.sure!==n){e.target.dataset.sure=n;e.target.textContent=`Togli ${n}? Tocca di nuovo`;return}try{await rpc("togli_allievo",{p_codice:C.codice,p_chiave:C.chiave,p_nome:n});apriClasse(C)}catch(err){$("#clm").textContent=msgErr(err)}};
+    $("#clx").onclick=async e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent="Cancella classe e libri inviati? Tocca di nuovo";return}try{await rpc("elimina_classe",{p_codice:C.codice,p_chiave:C.chiave});clSave(null);classeOnline()}catch(err){$("#clm").textContent=msgErr(err)}}}})})
+ .catch(e=>{openModal(`<div class="qh" style="background:#1d3f8f"><h3>Classe online · ${esc(C.nome)}</h3></div><div class="qb"><p>${esc(msgErr(e))}</p><div class="qf"><button class="sec" id="clb">Indietro</button><button id="go">Chiudi</button></div></div>`);$("#go").onclick=closeModal;$("#clb").onclick=classeOnline})}
+
+// --- classe online: l'allievo ---
+const datiClasse=r=>({v:1,lvl:r.lvl||2,cat:r.cat,partite:r.partite||0,vittorie:r.vittorie||0,stelle:r.stelle||0,seen:(r.seen||[]).length,
+ sims:(r.sims||[]).slice(-5).map(x=>({lvl:x.lvl,ok:!!x.ok})),wrong:[...new Set(r.wrong||[])].slice(-80),brevetti:(r.brevetti||[]).length,serie:(r.rip&&r.rip.serie)||0});
+const firma=d=>{const s=JSON.stringify(d);let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h};
+async function syncClasse(r){const d=datiClasse(r);const nome=await rpc("invia_libro",{p_codice:r.classe.codice,p_nome:r.name.slice(0,16),p_dati:d});r.classe.nome=nome||r.classe.nome;r.classe.h=firma(d);r.classe.sync=Date.now();lbSave()}
+let SYNCING=false;
+function autoSync(){if(SYNCING||navigator.onLine===false)return;const da=Object.values(LB.p).filter(r=>r.classe&&r.classe.h!==firma(datiClasse(r)));if(!da.length)return;
+ SYNCING=true;(async()=>{for(const r of da){try{await syncClasse(r)}catch(e){if(/non trovata/.test(e.message)){delete r.classe;lbSave();continue}console.warn("classe online:",e.message);break}}SYNCING=false;if(!G)renderLibro()})()}
+function inviaClasse(name){const r=lbP(name);
+ if(r.classe){openModal(`<div class="qh" style="background:#1d3f8f"><h3>${esc(r.name)} · classe ${esc(r.classe.nome||r.classe.codice)}</h3></div><div class="qb">
+  <p>Codice ${esc(r.classe.codice)}. ${r.classe.sync?`Ultimo invio: ${dataOra(r.classe.sync)}.`:"Non ancora inviato."} ${r.classe.h===firma(datiClasse(r))?"L'istruttore vede i progressi aggiornati.":"Ci sono progressi nuovi da inviare."}</p>
+  <p class="note">Il libro di bordo si invia da solo quando apri l'app con la connessione.</p><p id="clm" class="note"></p>
+  <div class="qf"><button class="sec" id="clq">Esci dalla classe</button><button class="sec" id="go">Chiudi</button><button id="ok">Invia adesso</button></div></div>`);
+  $("#go").onclick=closeModal;
+  $("#ok").onclick=async()=>{$("#ok").disabled=true;$("#clm").textContent="Invio…";try{await syncClasse(r);renderLibro();$("#clm").textContent="Inviato."}catch(e){$("#ok").disabled=false;$("#clm").textContent=msgErr(e)}};
+  $("#clq").onclick=e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent="Smetti di inviare? Tocca di nuovo";return}delete r.classe;lbSave();renderLibro();closeModal()};return}
+ openModal(`<div class="qh" style="background:#1d3f8f"><h3>${esc(r.name)} · invia alla classe</h3></div><div class="qb">
+  <p>Scrivi il codice di 6 lettere che ti ha dato l'istruttore.</p><input id="clc6" maxlength="6" placeholder="Codice" style="width:9em;text-transform:uppercase;font-size:20px;letter-spacing:.15em">
+  <p class="note">L'istruttore vedrà il nome «${esc(r.name.slice(0,16))}» e i progressi: percentuali per materia, partite, quiz visti e sbagliati, simulazioni d'esame. Usa il nome di battesimo o un soprannome, mai nome e cognome. Puoi uscire dalla classe quando vuoi.</p><p id="clm" class="note"></p>
+  <div class="qf"><button class="sec" id="go">Annulla</button><button id="ok">Invia</button></div></div>`);
+ $("#go").onclick=closeModal;
+ $("#ok").onclick=async()=>{const c=$("#clc6").value.trim().toUpperCase();if(!/^[A-Z]{6}$/.test(c)){$("#clm").textContent="Il codice è di 6 lettere.";return}$("#ok").disabled=true;$("#clm").textContent="Invio…";
+  r.classe={codice:c};try{await syncClasse(r);renderLibro();openModal(`<div class="qh" style="background:#1d3f8f"><h3>Inviato</h3></div><div class="qb"><p>Il libro di bordo di ${esc(r.name)} è nella classe «${esc(r.classe.nome)}». D'ora in poi si aggiorna da solo.</p><div class="qf"><button id="go">Bene</button></div></div>`);$("#go").onclick=closeModal}
+  catch(e){delete r.classe;lbSave();$("#ok").disabled=false;$("#clm").textContent=/non trovata/.test(e.message)?"Nessuna classe con questo codice: controllalo con l'istruttore.":msgErr(e)}}}
+window.addEventListener("online",autoSync);
 
 renderSetup();renderLibro();renderOnline();renderMods();
 }
