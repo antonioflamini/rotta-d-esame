@@ -1,0 +1,31 @@
+# Tiene sveglio il server gratuito (Supabase) del gioco online, della classifica e della classe online.
+# Supabase mette in pausa i progetti gratuiti dopo 7 giorni senza attività: questo controllo
+# lo interroga ogni due giorni, così non va mai in pausa. Gratuito su GitHub per i repository pubblici.
+name: Tieni sveglio il server
+on:
+  schedule:
+    - cron: "17 6 */2 * *"
+  workflow_dispatch:
+permissions:
+  actions: write
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Interroga il server
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -X POST \
+              "https://abeugvitzcxzvwofvsrc.supabase.co/rest/v1/rpc/classifica_del_giorno" \
+              -H "apikey: sb_publishable_3BT37xGTPDs4lAVfs0h3qg_ywq6zjKy" \
+              -H "Content-Type: application/json" \
+              -d "{\"p_giorno\":\"$(date -u +%F)\",\"p_modo\":\"rapida\"}")
+            echo "Risposta del server: $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 60
+          done
+          exit 1
+      - name: Evita che GitHub spenga il controllo dopo 60 giorni senza modifiche
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/tieni-sveglio-server.yml/enable"
