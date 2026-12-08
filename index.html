@@ -995,10 +995,10 @@ function startTurn(){
  if(G.mode==="soccorso"&&p.node===G.naufrago){say(`${p.name}, sei sul naufrago: ritenta il recupero.`);acts([["Tenta il recupero",resolve,"hot"]]);return}
  {const bn=NODES[p.node];if(G.mode!=="soccorso"&&bn.type==="boa"&&!p.fl[bn.cat]){say(`${p.name}, sei sulla boa ${CATS[bn.cat].breve}: puoi riprovare la domanda o ripartire.`);acts([["Riprova la boa",()=>{G.moved=1;resolve()},"hot"],["Tira il dado",roll,"sec"]]);return}}
  if(p.node===CAPID&&eligible(p)){say(`${p.name}, hai le bandiere: entra in Capitaneria per l'esame.`);acts([["Sostieni l'esame",exam,"hot"]]);return}
- say(`Tocca a ${p.name}. Guarda il vento e tira il dado.`);acts([["Tira il dado",roll,"hot"]]);
+ say(`Tocca a ${p.name}. Guarda il vento: tira il dado oppure scegli la rotta sicura, 3 punti fissi.`);acts([["Tira il dado",roll,"hot"],["Rotta sicura: 3 punti",rottaSicura,"sec"]]);
 }
-function roll(){const p=P();SFX.dice();if(G.tut===2)setTimeout(()=>tutStep(3),700);let d=1+rnd(6);const raw=d;if(p.fog){d=Math.min(d,2);p.fog=false}
- let extra="";if(p.covered){d=Math.max(1,d-1);p.covered=false;extra+=" Ti hanno rubato il vento: −1."}
+function roll(){const p=P();SFX.dice();if(G.tut===2)setTimeout(()=>tutStep(3),700);let d=G.fix3?3:1+rnd(6);const sic=G.fix3;G.fix3=0;const raw=d;if(p.fog){d=Math.min(d,2);p.fog=false}
+ let extra=sic?" Rotta sicura.":"";if(p.covered){d=Math.max(1,d-1);p.covered=false;extra+=" Ti hanno rubato il vento: −1."}
  if(G.mode!=="soccorso"&&G.mod.barche){const mx=Math.max(...G.pl.map(q=>q.fl.filter(Boolean).length));if(mx-p.fl.filter(Boolean).length>=2){d++;extra+=" Vento di ritorno: +1."}}
  G.extraMsg=extra;
  const die=$("#die");die.classList.remove("roll");void die.offsetWidth;die.classList.add("roll");
@@ -1424,8 +1424,8 @@ function tutIncrocio(){const me=G.pl[0],bot=G.pl[1];const nb=NODES[me.node].nb.f
 // ---------- regolamento in partita ----------
 function regole(){const on=k=>!G||!G.mod||G.mod[k],tag=k=>G&&G.mod&&!G.mod[k]?` <small style="color:#8aa">(non attivo in questa partita)</small>`:"";openModal(`<div class="qh" style="background:#0c2a3a"><h3>Regolamento</h3></div><div class="qb rules">
  <p class="lvl">Le regole sono a moduli. Le <b>regole base</b> (scopo, turno, caselle, domande, esame) si spiegano in cinque minuti; i <b>moduli</b> aggiungono incroci, porto, sfide, meteo, interazioni e incarichi. Con tutte le regole il gioco copre tutto il programma d'esame.</p>
- <h4>Lo scopo</h4><p>Conquista le bandiere sulle boe (3 nella rapida, 5 nella regata d'esame, 7 nella completa) e supera l'esame in Capitaneria: nella versione breve 5 domande con al massimo 1 errore, più 5 quiz vela vero o falso per chi ha la vela; nella versione «come all'esame vero» le prove teoriche ministeriali della tua patente (D1: 15 quiz, almeno 12 giusti in 30 minuti; entro 12 miglia: 5 quiz di carteggio e 20 quiz base; senza limiti: prova di carteggio e 20 quiz base; con l’abilitazione alla vela, che Timonieri e Comandanti scelgono all’inizio, si aggiunge il quiz vela: 5 quesiti, al massimo 1 errore, 15 minuti). Nel Soccorso in mare si vince tutti insieme riportando il naufrago in porto prima che la tempesta arrivi a ${STORMMAX}.</p>
- <h4>Il turno</h4><p>Tira il dado: sono i punti di navigazione. Ogni tratto costa secondo l'andatura rispetto al vento: <b>poppa, lasco e traverso 1</b>, <b>bolina 2</b>, <b>controvento a motore 3</b>. In altura, con vento forte, +1; con burrasca, +2. Fermati quando vuoi: si risolve solo la casella d'arrivo.</p>
+ <h4>Lo scopo</h4><p>Conquista le bandiere sulle boe (3 nella rapida, 5 nella regata d'esame, 7 nella completa) e supera l'esame in Capitaneria: nella versione breve 5 domande con al massimo 1 errore, più 5 quiz vela vero o falso per chi ha la vela. Se non passi, le materie giuste restano superate: al turno dopo rispondi solo alle altre, sempre con al massimo 1 errore (e se manca solo il quiz vela, ripeti solo quello); nella versione «come all'esame vero» le prove teoriche ministeriali della tua patente (D1: 15 quiz, almeno 12 giusti in 30 minuti; entro 12 miglia: 5 quiz di carteggio e 20 quiz base; senza limiti: prova di carteggio e 20 quiz base; con l’abilitazione alla vela, che Timonieri e Comandanti scelgono all’inizio, si aggiunge il quiz vela: 5 quesiti, al massimo 1 errore, 15 minuti). Nel Soccorso in mare si vince tutti insieme riportando il naufrago in porto prima che la tempesta arrivi a ${STORMMAX}.</p>
+ <h4>Il turno</h4><p>Tira il dado: sono i punti di navigazione. Se preferisci, invece di tirare scegli la <b>rotta sicura</b>: 3 punti fissi. Ogni tratto costa secondo l'andatura rispetto al vento: <b>poppa, lasco e traverso 1</b>, <b>bolina 2</b>, <b>controvento a motore 3</b>. In altura, con vento forte, +1; con burrasca, +2. Fermati quando vuoi: si risolve solo la casella d'arrivo.</p>
  <h4>Le caselle</h4><p><b>Colorate</b>: domanda della materia. <b>Boe</b>: domanda per la bandiera; se sbagli, al turno dopo puoi riprovare. <b>Onde scure</b>: Bollettino del mare (in altura più duro). <b>Cime</b>: sfida dei nodi. <b>Acqua libera</b>: niente.</p>
  <h4>Rispondono tutti</h4><p>Ogni domanda la giocano tutti, in segreto e a tempo. Conta la risposta di chi è di turno; chi altro indovina guadagna 1 Vento in tasca (un punto extra). Risposta giusta di turno: +1 Vento in tasca, +2 in altura. Salvagente: dopo un errore, una seconda domanda.</p>
  <h4>Incroci${tag('inc')}</h4><p>Se finisci vicino a un'altra barca devi dire chi si tiene lontano: chi sorpassa; il motore davanti alla vela; mure a sinistra davanti a mure a dritta; con le stesse mure, chi è sopravvento; tra due motori, chi ha l'altro a dritta (di prua, entrambi a dritta). Se sbagli: collisione, fermo un turno.</p>
@@ -1526,9 +1526,13 @@ function tCarteggio(){const p=P(),Q=carteggioCarta(p.lvl),ord=shuffle([0,1,2]);
   $("#after").innerHTML=`<p class="ex">${ok?"Misura giusta: prendi 2 Vento in tasca e 1 Salvagente. ":"Non torna. "}${esc(Q.e)}</p><div class="qf"><button id="go">Continua</button></div>`;$("#go").focus();$("#go").onclick=()=>{closeModal();renderTavolo()}})}
 function tEsame(){const p=P();
  if(G.exam==="ufficiale")return esameVero(p.name,p.lvl,r=>{closeModal();if(r!==null){G.log.unshift(`${p.name}: esame ${r?"superato":"non superato"}`);banner(r?`${p.name} è promosso!`:`${p.name} non passa: riprova al prossimo turno`);if(r)G.win=p.name}renderTavolo()});
- const cats=shuffle([0,1,2,3,4,5,6]).slice(0,5);let k=0,err=0;
- const next=()=>{if(k>=5||err>1){if(err<=1&&p.vela&&!p.velaOk){return provaVela(p,v=>{if(v){p.velaOk=true;next()}else{p.velaOk=false;G.log.unshift(`${p.name}: quiz vela non superato`);banner(`${p.name} non passa il quiz vela: riprova al prossimo turno`);renderTavolo()}})}const ok=err<=1;p.velaOk=false;G.log.unshift(`${p.name}: esame ${ok?"superato":"non superato"} (${err} errori)`);banner(ok?`${p.name} è promosso!`:`${p.name} non passa: riprova al prossimo turno`);if(ok){G.win=p.name;SFX.win();confetti(BOATCOL)}renderTavolo();return}
-  k++;quiz({cat:cats[k-1],lvl:p.lvl,solo:true,noSalv:true,title:`Esame in Capitaneria · ${k} di 5`},r=>{if(!r)err++;next()})};next()}
+ const promosso=()=>{p.esDa=null;p.teoOk=false;G.log.unshift(`${p.name}: esame superato`);banner(`${p.name} è promosso!`);G.win=p.name;SFX.win();confetti(BOATCOL);renderTavolo()};
+ const provaV=()=>provaVela(p,v=>{if(v)return promosso();p.teoOk=true;G.log.unshift(`${p.name}: quiz vela non superato`);banner(`${p.name} non passa il quiz vela: al prossimo turno ripete solo quello`);renderTavolo()});
+ if(p.teoOk&&p.vela)return provaV();
+ const cats=p.esDa&&p.esDa.length?p.esDa:shuffle([0,1,2,3,4,5,6]).slice(0,5),tot=cats.length,sb=[];let k=0;
+ const next=()=>{if(k>=tot){if(sb.length<=1){p.esDa=null;return p.vela?provaV():promosso()}
+   p.esDa=sb;G.log.unshift(`${p.name}: esame rimandato, restano ${nomiCat(sb)}`);banner(`${p.name}: esame rimandato. Al prossimo turno solo ${nomiCat(sb)}`);renderTavolo();return}
+  k++;quiz({cat:cats[k-1],lvl:p.lvl,solo:true,noSalv:true,title:`Esame in Capitaneria · ${k} di ${tot}`},r=>{if(!r)sb.push(cats[k-1]);next()})};next()}
 function tFine(){openModal(`<div class="qh" style="background:#0c2a3a"><h3>Fine partita</h3></div><div class="qb"><p class="qt">Chi ha vinto?</p><div class="steps">${G.pl.map((q,i)=>`<button data-i="${i}" ${G.win===q.name?'class="done"':""}>${esc(q.name)}</button>`).join("")}<button data-i="-1">Nessuno</button></div><p class="lvl">La partita viene annotata nel libro di bordo di tutti.</p></div>`);
  document.querySelectorAll(".steps button").forEach(b=>b.onclick=()=>{const w=+b.dataset.i;G.pl.forEach((q,i)=>{const r=lbP(q.name);r.partite++;r.last=Date.now();if(i===w)r.vittorie++;r.stelle=(r.stelle||0)+(i===w?3:1)+(q.st.ok>=5?1:0)});lbSave();G.pl.forEach(q=>checkBrevetti(q.name));closeModal();tEsci()})}
 function tEsci(){closeModal();G=null;$("#tavolo").classList.remove("on");$("#tavolo").innerHTML="";$("#setup").style.display="";renderSetup();renderLibro()}
@@ -1559,6 +1563,23 @@ function quizDifficili(ps){const n={};ps.forEach(r=>[...new Set(r.wrong||[])].fo
 // ---------- quiz vela in Capitaneria: 5 affermazioni ufficiali vero o falso, al massimo 1 errore ----------
 function provaVela(p,cb){const L=shuffle(QUIZ_MIN.V.slice()).slice(0,5);let k=0,err=0;
  const next=()=>{if(k>=5||err>1)return cb(err<=1);const Q=mini(L[k]);k++;quiz({cat:6,lvl:p.lvl,solo:true,noSalv:true,Q,title:`Quiz vela · ${k} di 5`},r=>{if(!r)err++;next()})};next()}
+
+// ---------- esame a tappe e rotta sicura (v11g) ----------
+// Le materie risposte giuste restano superate: al tentativo dopo si risponde solo alle altre (al massimo 1 errore).
+// Superata la teoria, se manca solo il quiz vela si ripete solo quello.
+function rottaSicura(){G.fix3=1;roll()}
+const nomiCat=a=>a.map(c=>CATS[c].breve).join(", ");
+function exam(){const p=P();if(G.exam==="ufficiale"&&!p.bot){acts([]);say("Esame in Capitaneria: la prova teorica come quella vera.");return esameVero(p.name,p.lvl,pass=>{if(pass===null){closeModal();acts([["Avanti",endTurn]]);return}closeModal();if(pass)win(p,"supera l'esame nel formato ministeriale");else{say("Esame non superato. Riprova al prossimo turno.");log(`${p.name} non supera l'esame`);acts([["Avanti",endTurn]])}})}
+ const vela=p.vela&&!p.bot;acts([]);
+ const provaV=()=>provaVela(p,ok=>{if(ok)win(p,"supera l'esame e il quiz vela");else{p.teoOk=true;say("Quiz vela non superato. La teoria resta superata: al prossimo turno ripeti solo il quiz vela.");log(`${p.name} non supera il quiz vela`);acts([["Avanti",endTurn]])}});
+ if(p.teoOk&&vela){say("Teoria già superata: ora il quiz vela.");return provaV()}
+ let cats=p.esDa;if(!cats||!cats.length){const R=lbP(p.name);cats=shuffle([0,1,2,3,4,5,6]).sort((a,b)=>{const pa=R.cat[a][1]?R.cat[a][0]/R.cat[a][1]:1,pb=R.cat[b][1]?R.cat[b][0]/R.cat[b][1]:1;return (pa-pb)+(Math.random()-.5)*.3}).slice(0,5)}
+ const tot=cats.length,rip=tot<5,sbagliate=[];let n=0;
+ say(rip?`Esame, nuovo tentativo: ${tot} materie da superare (${nomiCat(cats)}), massimo 1 errore.`:(vela?"Esame in corso: 5 domande, poi il quiz vela (5 vero o falso). Massimo 1 errore in ciascuno.":"Esame in corso: 5 domande, massimo 1 errore."));
+ const step=()=>{if(n===tot)return fine();const c=cats[n];n++;quiz({cat:c,lvl:p.lvl,solo:true,title:`Esame · domanda ${n} di ${tot}`},r=>{if(!r)sbagliate.push(c);step()})};
+ const fine=()=>{const err=sbagliate.length;if(err<=1){p.esDa=null;if(vela)return provaV();return win(p,rip?"supera l'esame al nuovo tentativo":`supera l'esame con ${err} ${err===1?"errore":"errori"}`)}
+  p.esDa=sbagliate;const sup=tot-err;say(`Esame rimandato: ${err} errori.${sup?` ${sup===1?"1 materia superata resta valida":sup+" materie superate restano valide"}.`:""} Al prossimo turno rispondi solo a: ${nomiCat(sbagliate)}.`);log(`${p.name}: esame rimandato, restano ${nomiCat(sbagliate)}`);acts([["Avanti",endTurn]])};
+ step()}
 
 // ---------- server gratuito (Supabase): classifica della Rotta del giorno e classe online ----------
 let SUPC=null;
