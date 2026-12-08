@@ -1,6 +1,6 @@
 # Rotta d'Esame · Il gioco della patente nautica
 
-Gioco della collana **Il Mare in Testa** di Antonio Flamini: carta nautica con vento e andature, regole di rotta negli incroci, quiz ministeriali ufficiali, sfide dei nodi, tre misteri e una storia segreta.
+Gioco di Antonio Flamini: carta nautica con vento e andature, regole di rotta negli incroci, quiz ministeriali ufficiali, sfide dei nodi, tre misteri e una storia segreta, versione da tavolo e partite online.
 
 **Gioca:** https://antonioflamini.github.io/rotta-d-esame/
 
