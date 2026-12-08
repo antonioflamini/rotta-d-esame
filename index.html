@@ -66,7 +66,8 @@ body.big{font-size:118%}body.big .qt{font-size:1.25em}body.big .sopts label,body
 @media(max-width:860px){#setup{grid-template-columns:minmax(0,1fr)}}
 .pane{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:20px}
 .pane h2{font-size:24px;margin-bottom:6px}
-.prow{display:grid;grid-template-columns:36px minmax(0,1fr) minmax(0,160px) 44px;gap:8px;align-items:center;margin:8px 0}.prow .hull{grid-column:2/4;min-height:40px;font-size:14px;margin-top:-4px}
+.prow{display:grid;grid-template-columns:36px minmax(0,1fr) minmax(0,160px) 44px;gap:8px;align-items:center;margin:8px 0}.prow .vel{grid-column:3/4;grid-row:2;display:flex;align-items:center;gap:6px;font-size:14px;margin-top:-4px;white-space:nowrap}.prow .vel input{width:20px;height:20px}
+.prow .hull{grid-row:2;grid-column:2/3;min-height:40px;font-size:14px;margin-top:-4px}
 select,input{font:16px Inter,sans-serif;min-height:44px;border:2px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--paper);color:var(--ink);width:100%}
 .modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:14px 0 6px}
 .mode{border:2px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;background:var(--paper)}
@@ -113,7 +114,6 @@ select,input{font:16px Inter,sans-serif;min-height:44px;border:2px solid var(--l
     <div id="onl" style="margin-top:12px"></div>
     <button class="sec" id="tut" style="margin-top:8px;width:100%">Prima volta? Prima partita guidata (5 minuti)</button>
     <button class="sec" id="simx" style="margin-top:8px;width:100%">Simulazione dell'esame vero, da solo (formato ministeriale)</button>
-    <button class="sec" id="velx" style="margin-top:8px;width:100%">Quiz vela, da solo: 5 quesiti ufficiali in 15 minuti, come all'esame</button>
     <button class="sec" id="ripx" style="margin-top:8px;width:100%">Ripasso del giorno: 10 quiz, prima quelli sbagliati</button>
     <button class="sec" id="tav" style="margin-top:8px;width:100%">Gioco da tavolo: tabellone di carta, l'app fa da mazziere</button>
     <button class="sec" id="lbdx" style="margin-top:8px;width:100%">Classifica della Rotta del giorno: chi prende la patente in meno giri, oggi</button>
@@ -860,7 +860,7 @@ function renderSetup(){
  $("#plist").innerHTML=setupRows.map((p,i)=>{const r=LB.p[p.name.trim().toLowerCase()];const col=p.col||BOATCOL[i];
   if(p.remote)return `<div class="prow"><span style="width:36px;height:36px;display:block">${boatIcon(col)}</span><input id="pn${i}" value="${esc(p.name)}" disabled aria-label="Giocatore online"><select id="pl${i}" disabled><option value="${p.lvl}">${LIVELLI[p.lvl-1].nome} · online</option></select><button class="sec" data-rm="${i}" aria-label="Rimuovi giocatore" style="padding:0">✕</button><select class="hull" id="pc${i}" style="display:none"><option value=""></option></select></div>`;
   return `<div class="prow"><span style="width:36px;height:36px;display:block">${boatIcon(col)}</span><input id="pn${i}" value="${esc(p.name)}" aria-label="Nome giocatore ${i+1}" maxlength="16"><select id="pl${i}" aria-label="Patente giocatore ${i+1}">${LIVELLI.map(l=>`<option value="${l.n}" ${l.n==p.lvl?"selected":""}>${l.nome} · ${["D1","entro 12","senza limiti"][l.n-1]}</option>`).join("")}</select><button class="sec" data-rm="${i}" aria-label="Rimuovi giocatore" style="padding:0" ${setupRows.length<=1?"disabled":""}>✕</button>
-  <select class="hull" id="pc${i}" aria-label="Scafo giocatore ${i+1}"><option value="">Scafo standard</option>${SCAFI.map(S=>{const ok=r&&S.ok({...r,stelle:r.stelle||0});return `<option value="${S.c}" ${ok?"":"disabled"} ${p.col===S.c&&ok?"selected":""}>${esc(S.n)}${ok?"":" · si sblocca con "+esc(S.req)}</option>`}).join("")}</select></div>`}).join("");
+  <label class="vel" ${p.lvl>=2?"":"style=\"visibility:hidden\""}><input type="checkbox" id="pv${i}" ${p.lvl>=2&&velaDi(p)?"checked":""}> a vela</label><select class="hull" id="pc${i}" aria-label="Scafo giocatore ${i+1}"><option value="">Scafo standard</option>${SCAFI.map(S=>{const ok=r&&S.ok({...r,stelle:r.stelle||0});return `<option value="${S.c}" ${ok?"":"disabled"} ${p.col===S.c&&ok?"selected":""}>${esc(S.n)}${ok?"":" · si sblocca con "+esc(S.req)}</option>`}).join("")}</select></div>`}).join("");
  const nt=$("#notte");if(nt){const ok=nightOk();nt.disabled=!ok;if(!ok)nt.checked=false;$("#nottel").lastChild.textContent=ok?" Navigazione notturna: si vede solo vicino alle barche, gli incroci valgono doppio":" Navigazione notturna: si sblocca quando un giocatore diventa Nostromo"}
  $("#add").disabled=setupRows.length>=6}
 function renderResume(){const v=savedGame(),box=$("#resume");if(!box)return;if(!v){box.innerHTML="";return}const g=v.G;
@@ -893,7 +893,8 @@ function esporta(){const t=JSON.stringify({rottaEsame:1,p:LB.p});openModal(`<div
  $("#cp").onclick=async()=>{try{await navigator.clipboard.writeText(t);$("#cp").textContent="Copiato"}catch(e){$("#ta").select();$("#cp").textContent="Selezionato: copia a mano"}};$("#go").onclick=closeModal}
 function importa(){openModal(`<div class="qh" style="background:#0c2a3a"><h3>Importa libri di bordo</h3></div><div class="qb"><p>Incolla qui il testo esportato da un allievo. Gli allievi già presenti vengono aggiornati, quelli nuovi aggiunti.</p><textarea id="ta" rows="8" style="width:100%;font:13px monospace"></textarea><p id="imsg" class="note"></p><div class="qf"><button class="sec" id="go">Chiudi</button><button id="ok">Unisci</button></div></div>`);
  $("#go").onclick=closeModal;$("#ok").onclick=()=>{try{const v=JSON.parse($("#ta").value);if(!v||!v.p)throw 0;let n=0;Object.entries(v.p).forEach(([k,r])=>{if(!r||!Array.isArray(r.cat))return;const cur=LB.p[k];if(!cur||(r.partite||0)>=(cur.partite||0)){LB.p[k]=r;n++}});lbSave();renderLibro();$("#imsg").textContent=`Importati ${n} allievi.`}catch(e){$("#imsg").textContent="Testo non valido: incolla esattamente quello esportato."}}}
-function readSetup(){setupRows.forEach((p,i)=>{p.name=$("#pn"+i).value.trim()||"Giocatore "+(i+1);p.lvl=+$("#pl"+i).value;p.col=$("#pc"+i).value||""})}
+function readSetup(){setupRows.forEach((p,i)=>{p.name=$("#pn"+i).value.trim()||"Giocatore "+(i+1);p.lvl=+$("#pl"+i).value;p.col=$("#pc"+i).value||"";const v=$("#pv"+i);p.vela=!!(v&&v.checked&&p.lvl>=2)})}
+function velaDi(p){if(p.vela!==undefined)return p.vela;const r=LB.p[(p.name||"").trim().toLowerCase()];return r&&r.vela!==undefined?!!r.vela:p.lvl===3}
 $("#plist").addEventListener("change",e=>{if(e.target.matches("input,select")){readSetup();renderSetup()}});
 $("#plist").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b)return;readSetup();setupRows.splice(+b.dataset.rm,1);renderSetup()});
 $("#add").onclick=()=>{readSetup();setupRows.push({name:"Giocatore "+(setupRows.length+1),lvl:2});renderSetup()};
@@ -910,15 +911,15 @@ function renderMods(){const v=$("#regole").value,box=$("#mods");if(!box)return;b
  $("#regnote").textContent=v==="base"?"Regole base: vento, andature, domande, boe, Bollettino ed esame. Si spiega in 5 minuti: ideale per la prima partita in famiglia.":v==="complete"?"Tutte le regole: è la versione che prepara meglio all'esame.":"Scegli tu quali moduli usare."}
 $("#regole").onchange=renderMods;
 $("#simx").onclick=()=>{readSetup();const r=setupRows[0]||{};esameVero(r.name||"Allievo",r.lvl||2,null)};
-$("#tav").onclick=tavolo;$("#velx").onclick=()=>{readSetup();const r=setupRows[0]||{};esameVero(r.name||"Allievo","v",null)};$("#lbdx").onclick=()=>classificaOggi(document.querySelector("input[name=m]:checked").value,null);$("#ripx").onclick=()=>{readSetup();const r=setupRows[0]||{};ripasso(r.name||"Allievo",r.lvl||2)};
+$("#tav").onclick=tavolo;$("#lbdx").onclick=()=>classificaOggi(document.querySelector("input[name=m]:checked").value,null);$("#ripx").onclick=()=>{readSetup();const r=setupRows[0]||{};ripasso(r.name||"Allievo",r.lvl||2)};
 const MODULI=[["inc","Incroci e regole di rotta","chi dà la precedenza quando due barche si incontrano"],["porto","Canale del porto","segnali laterali all'uscita e al rientro"],["sfide","Sfide di bordo","nodi, manovre, fanali di notte e carteggio"],["meteo","Meteo e previsioni","il mare peggiora, il vento si prevede"],["barche","Tra barche","rubare il vento, soccorso, vento di ritorno"],["incarichi","Incarichi segreti","un obiettivo nascosto per ciascuno"]];
 const MODALL=()=>Object.fromEntries(MODULI.map(m=>[m[0],true]));
 function applyMods(){if(!G.mod.sfide)NODES.forEach(n=>{if(n.type==="nodo"||n.type==="cart")n.type="mare"})}
 function begin(cfg){LAST=cfg;clearSave();const mode=cfg.mode;({M:NODES,cap:CAPID}=buildMap(cfg.seed));STREAKS.length=0;
  const miss=shuffle(MISSIONI.map((_,i)=>i));
  G={mod:cfg.mod||MODALL(),exam:cfg.exam||"breve",fc:0,fcSure:false,qset:cfg.qset||"min",mode,need:mode==="rapida"?3:mode==="completa"?7:5,timer:cfg.timer,cima:cfg.cima,seed:cfg.seed,daily:cfg.daily,story:STORIE[cfg.story],pages:new Set(),newB:[],round:1,wind:cfg.seed%8,meteo:0,storm:0,decks:{},ev:[],alt:[],log:[],turn:0,
-  notte:!!cfg.notte,tut:cfg.tut?0:null,unl:[],pl:cfg.players.map((p,i)=>({bot:!!p.bot,remote:!!p.remote,rid:p.rid||null,name:p.name,lvl:p.lvl,col:p.col||BOATCOL[i],node:CAPID,h:90,motor:false,fl:[0,0,0,0,0,0,0],salv:1,vento:0,skip:0,fog:false,trail:[CAPID],carry:false,mis:MISSIONI[miss[i%miss.length]],misDone:false,st:{ok:0,tot:0,streak:0,sc:0,inc_ok:0,nodi_ok:0,alt_ok:0,fuori_ok:0,tratti_max:0,vento_usati:0,flags_alt:0,cat1:0,cat3:0}})),cur:0,mp:0,moved:0,showMis:false};
- G.pl.forEach(p=>{if(!p.bot){lbP(p.name).last=Date.now();lbP(p.name).lvl=p.lvl}if(!G.mod.incarichi)p.misDone=true});lbSave();applyMods();
+  notte:!!cfg.notte,tut:cfg.tut?0:null,unl:[],pl:cfg.players.map((p,i)=>({bot:!!p.bot,remote:!!p.remote,rid:p.rid||null,name:p.name,lvl:p.lvl,vela:!!p.vela&&p.lvl>=2,col:p.col||BOATCOL[i],node:CAPID,h:90,motor:false,fl:[0,0,0,0,0,0,0],salv:1,vento:0,skip:0,fog:false,trail:[CAPID],carry:false,mis:MISSIONI[miss[i%miss.length]],misDone:false,st:{ok:0,tot:0,streak:0,sc:0,inc_ok:0,nodi_ok:0,alt_ok:0,fuori_ok:0,tratti_max:0,vento_usati:0,flags_alt:0,cat1:0,cat3:0}})),cur:0,mp:0,moved:0,showMis:false};
+ G.pl.forEach(p=>{if(!p.bot){lbP(p.name).last=Date.now();lbP(p.name).lvl=p.lvl;lbP(p.name).vela=p.vela}if(!G.mod.incarichi)p.misDone=true});lbSave();applyMods();
  if(mode==="soccorso"){const far=NODES.filter(n=>n.alt&&n.type==="mare"&&n.y>150&&n.y<760);G.naufrago=far[rnd(far.length)].id}
  ac();SFX.bell();ambient(true);if(!LOOP){LOOP=true;requestAnimationFrame(animateWind)}
  $("#setup").style.display="none";$("#game").classList.add("on");drawMap();renderAll();
@@ -1063,7 +1064,7 @@ function newRound(){G.round++;const shift=G.mod&&!G.mod.meteo?RANDSHIFT():(G.fcS
 const own=(cat,lvl)=>CARDS.filter(c=>c.c===cat).map((c,i)=>{const t=c.q[lvl-1];return{q:t[0],o:[t[1],t[2],t[3]],c:0,e:t[4],ref:"Il Mare in Testa · "+CATS[cat].nome,src:"gioco",id:`G${cat}-${i}-${lvl}`}});
 const mini=x=>({q:x[2],o:x[3],c:x[4],e:x[5],ref:x[6]?"Il Mare in Testa, "+x[6]:"",id:x[0],src:"min",f:x[7]||""});
 function pool(cat,lvl){if(G.qset!=="min")return own(cat,lvl);
- let L=lvl===1?QUIZ_MIN.L1:QUIZ_MIN.L2;let P=L.filter(x=>x[1]===cat).map(mini);if(cat===6&&(lvl===3||(lvl===2&&(()=>{try{const x=LB.p[P().name.trim().toLowerCase()];return !!(x&&x.vela)}catch(e){return false}})())))P=P.concat(QUIZ_MIN.V.map(mini));
+ let L=lvl===1?QUIZ_MIN.L1:QUIZ_MIN.L2;let P=L.filter(x=>x[1]===cat).map(mini);if(cat===6&&lvl>=2&&(()=>{try{return !!P().vela}catch(e){return false}})())P=P.concat(QUIZ_MIN.V.map(mini));
  if(P.length<20)P=P.concat(own(cat,lvl));return P}
 function draw(cat,lvl,who){const k=cat+"-"+lvl;if(!G.decks[k]||!G.decks[k].length)G.decks[k]=shuffle(pool(cat,lvl));
  if(who&&Math.random()<.4){const w=(LB.p[who.toLowerCase()]||{}).wrong||[];const d=G.decks[k],i=d.findIndex(q=>q.id&&w.includes(q.id));if(i>=0){const q=d.splice(i,1)[0];q.ripasso=true;return q}}
@@ -1072,7 +1073,7 @@ let TMR=null,KEY=null;
 function closeModal(){$("#modal").classList.remove("on");clearInterval(TMR);KEY=null;mirror()}
 function openModal(h){$("#qc").innerHTML=h;$("#modal").classList.add("on");mirror()}
 function quiz(o,done){
- const p=P(),C=CATS[o.cat],Q=draw(o.cat,o.lvl,p.bot?null:p.name),TF=Q.o.length===2,ord=TF?[0,1]:shuffle(Q.o.map((_,i)=>i)),L=LIVELLI[o.lvl-1],LET=TF?["V","F"]:["A","B","C","D"];
+ const p=P(),C=CATS[o.cat],Q=o.Q||draw(o.cat,o.lvl,p.bot?null:p.name),TF=Q.o.length===2,ord=TF?[0,1]:shuffle(Q.o.map((_,i)=>i)),L=LIVELLI[o.lvl-1],LET=TF?["V","F"]:["A","B","C","D"];
  const players=o.solo?[G.cur]:[G.cur,...G.pl.map((_,i)=>i).filter(i=>i!==G.cur)];
  const ans={};
  openModal(`<div class="qh" style="background:${C.colore}"><h3>${esc(o.title||C.nome)}${o.alt?" · altura":""}</h3><span>${esc(L.nome)} ${"⚓".repeat(o.lvl)}</span></div><div class="tbar"><i id="tb" style="width:100%"></i></div>
@@ -1187,9 +1188,9 @@ function nodeDone(ok,K,inline){clearInterval(TMR);const p=P();if(ok){p.vento=Mat
  $("#go").focus();$("#go").onclick=()=>{closeModal();renderAll();acts([["Avanti",endTurn]]);say(ok?"Nodo riuscito.":"Nodo non riuscito.")}}
 
 // ---------- esame e fine ----------
-function exam(){const p=P();if(G.exam==="ufficiale"&&!p.bot){acts([]);say("Esame in Capitaneria: la prova teorica come quella vera.");return esameVero(p.name,p.lvl,pass=>{if(pass===null){closeModal();acts([["Avanti",endTurn]]);return}closeModal();if(pass)win(p,"supera l'esame nel formato ministeriale");else{say("Esame non superato. Riprova al prossimo turno.");log(`${p.name} non supera l'esame`);acts([["Avanti",endTurn]])}})}const R=lbP(p.name);const cats=shuffle([0,1,2,3,4,5,6]).sort((a,b)=>{const pa=R.cat[a][1]?R.cat[a][0]/R.cat[a][1]:1,pb=R.cat[b][1]?R.cat[b][0]/R.cat[b][1]:1;return (pa-pb)+(Math.random()-.5)*.3}).slice(0,5);let n=0,err=0;acts([]);say("Esame in corso: 5 domande, massimo 1 errore.");
+function exam(){const p=P();if(G.exam==="ufficiale"&&!p.bot){acts([]);say("Esame in Capitaneria: la prova teorica come quella vera.");return esameVero(p.name,p.lvl,pass=>{if(pass===null){closeModal();acts([["Avanti",endTurn]]);return}closeModal();if(pass)win(p,"supera l'esame nel formato ministeriale");else{say("Esame non superato. Riprova al prossimo turno.");log(`${p.name} non supera l'esame`);acts([["Avanti",endTurn]])}})}const R=lbP(p.name);const cats=shuffle([0,1,2,3,4,5,6]).sort((a,b)=>{const pa=R.cat[a][1]?R.cat[a][0]/R.cat[a][1]:1,pb=R.cat[b][1]?R.cat[b][0]/R.cat[b][1]:1;return (pa-pb)+(Math.random()-.5)*.3}).slice(0,5);let n=0,err=0;acts([]);say(p.vela&&!p.bot?"Esame in corso: 5 domande, poi il quiz vela (5 vero o falso). Massimo 1 errore in ciascuno.":"Esame in corso: 5 domande, massimo 1 errore.");
  const step=()=>{if(err>1||n===5)return fine();const c=cats[n];n++;quiz({cat:c,lvl:p.lvl,solo:true,title:`Esame · domanda ${n} di 5`},r=>{if(!r)err++;step()})};
- const fine=()=>{if(err<=1)win(p,`supera l'esame con ${err} ${err===1?"errore":"errori"}`);else{say(`Esame non superato (${err} errori). Riprova al prossimo turno.`);log(`${p.name} non supera l'esame`);acts([["Avanti",endTurn]])}};step()}
+ const fine=()=>{if(err<=1&&p.vela&&!p.bot)return provaVela(p,ok=>{if(ok)win(p,"supera l'esame e il quiz vela");else{say("Quiz vela non superato. Riprova al prossimo turno.");log(`${p.name} non supera il quiz vela`);acts([["Avanti",endTurn]])}});if(err<=1)win(p,`supera l'esame con ${err} ${err===1?"errore":"errori"}`);else{say(`Esame non superato (${err} errori). Riprova al prossimo turno.`);log(`${p.name} non supera l'esame`);acts([["Avanti",endTurn]])}};step()}
 function finePartita(winner,esito){clearSave();const wasStory=unlockedStory(),wasNight=nightOk();
  G.pl.forEach(q=>{const r=lbP(q.name);const before=r.stelle||0;const gain=1+Math.floor(q.st.ok/3)+(q.misDone&&G.mod.incarichi?2:0)+Math.floor(G.pages.size/2)+(q===winner?3:0)+(esito==="soccorso"?3:0)+(G.notte?1:0);
   const unlockedBefore=SCAFI.filter(S=>S.ok({...r,stelle:before})).map(S=>S.n);r.stelle=before+gain;q.gain=gain;q.gBefore=grado(before).g.n;q.gAfter=grado(r.stelle).g.n;q.stelle=r.stelle;
@@ -1278,7 +1279,7 @@ let EVT=null;
 function esameVero(name,lvl,done){const R0=lbP(name);const conVela=()=>lvl==="v"||(lvl!==1&&(R0.vela!==undefined?R0.vela:lvl===3));
  const mkF=()=>{const B=FORMATI[lvl]||FORMATI[2];if(lvl==="v"||lvl===1||!conVela())return B;return{...B,nome:B.nome.replace("a motore","a vela e a motore"),prove:B.prove.concat([FORMATI.v.prove[0]])}};let F=mkF();const res=[];let i=0;
  const intro=()=>{openModal(`<div class="qh" style="background:#0c2a3a"><h3>Esame come quello vero</h3><span>${esc(F.nome)}</span></div><div class="qb"><p class="qt">${esc(name)}, è la simulazione della prova teorica, con le stesse regole.</p><table class="cls"><thead><tr><th>Prova</th><th>Quesiti</th><th>Per superarla</th><th>Tempo</th></tr></thead><tbody>${F.prove.map(p=>`<tr><td>${esc(p.nome)}</td><td>${p.n}</td><td>almeno ${p.min} giuste</td><td>${p.t} minuti</td></tr>`).join("")}</tbody></table>
-  ${lvl===2||lvl===3?`<label class="chk" style="margin-top:10px"><input type="checkbox" id="evela" ${conVela()?"checked":""}> <span>Con l'abilitazione alla vela: si aggiunge il <b>Quiz vela</b> (5 quesiti, al massimo 1 errore, 15 minuti)</span></label>`:""}<p class="lvl">Come all'esame: non vedi le soluzioni finché non consegni, e allo scadere del tempo la scheda si consegna da sola. Bisogna superare tutte le prove.${F.nota?" "+esc(F.nota):""}</p><div class="qf"><button class="sec" id="ann">Non ora</button><button id="go">Inizia la prima prova</button></div></div>`);
+  ${(lvl===2||lvl===3)&&!done?`<label class="chk" style="margin-top:10px"><input type="checkbox" id="evela" ${conVela()?"checked":""}> <span>Con l'abilitazione alla vela: si aggiunge il <b>Quiz vela</b> (5 quesiti, al massimo 1 errore, 15 minuti)</span></label>`:""}<p class="lvl">Come all'esame: non vedi le soluzioni finché non consegni, e allo scadere del tempo la scheda si consegna da sola. Bisogna superare tutte le prove.${F.nota?" "+esc(F.nota):""}</p><div class="qf"><button class="sec" id="ann">Non ora</button><button id="go">Inizia la prima prova</button></div></div>`);
   $("#ann").onclick=()=>{closeModal();done&&done(null)};$("#go").onclick=prova;if($("#evela"))$("#evela").onchange=e=>{R0.vela=e.target.checked;lbSave();F=mkF();intro()}};
  const prova=()=>{const P0=F.prove[i],Qs=scheda(P0.src,P0.n),ans=new Array(Qs.length).fill(-1);let left=P0.t*60;
   openModal(`<div class="qh" style="background:#0c2a3a"><h3>${esc(P0.nome)}</h3><span id="evt">${P0.t}:00</span></div><div class="qb"><p class="lvl">${P0.n} quesiti · almeno ${P0.min} giuste · rispondi a tutti, poi consegna.</p><div class="sheet">${Qs.map((Q,k)=>`<div class="sq" id="sq${k}"><p class="qt"><b>${k+1}.</b> ${esc(Q.q)}</p>${Q.f&&QUIZ_FIGS[Q.f]?`<img class="qfig" src="${QUIZ_FIGS[Q.f]}" alt="Figura del quiz">`:""}${Q.svg||""}<div class="sopts">${Q.o.map((o,j)=>`<label><input type="radio" name="s${k}" value="${j}"> ${esc(o)}</label>`).join("")}</div></div>`).join("")}</div><div class="qf"><span class="lvl" id="evc">0 di ${Qs.length} risposte date</span><button id="cons">Consegna</button></div></div>`);
@@ -1426,7 +1427,7 @@ function tutIncrocio(){const me=G.pl[0],bot=G.pl[1];const nb=NODES[me.node].nb.f
 // ---------- regolamento in partita ----------
 function regole(){const on=k=>!G||!G.mod||G.mod[k],tag=k=>G&&G.mod&&!G.mod[k]?` <small style="color:#8aa">(non attivo in questa partita)</small>`:"";openModal(`<div class="qh" style="background:#0c2a3a"><h3>Regolamento</h3></div><div class="qb rules">
  <p class="lvl">Le regole sono a moduli. Le <b>regole base</b> (scopo, turno, caselle, domande, esame) si spiegano in cinque minuti; i <b>moduli</b> aggiungono incroci, porto, sfide, meteo, interazioni e incarichi. Con tutte le regole il gioco copre tutto il programma d'esame.</p>
- <h4>Lo scopo</h4><p>Conquista le bandiere sulle boe (3 nella rapida, 5 nella regata d'esame, 7 nella completa) e supera l'esame in Capitaneria: nella versione breve 5 domande con al massimo 1 errore; nella versione «come all'esame vero» le prove teoriche ministeriali della tua patente (D1: 15 quiz, almeno 12 giusti in 30 minuti; entro 12 miglia: 5 quiz di carteggio e 20 quiz base; senza limiti: prova di carteggio e 20 quiz base; con l’abilitazione alla vela, entro 12 o senza limiti, si aggiunge il quiz vela: 5 quesiti, al massimo 1 errore, 15 minuti). Nel Soccorso in mare si vince tutti insieme riportando il naufrago in porto prima che la tempesta arrivi a ${STORMMAX}.</p>
+ <h4>Lo scopo</h4><p>Conquista le bandiere sulle boe (3 nella rapida, 5 nella regata d'esame, 7 nella completa) e supera l'esame in Capitaneria: nella versione breve 5 domande con al massimo 1 errore, più 5 quiz vela vero o falso per chi ha la vela; nella versione «come all'esame vero» le prove teoriche ministeriali della tua patente (D1: 15 quiz, almeno 12 giusti in 30 minuti; entro 12 miglia: 5 quiz di carteggio e 20 quiz base; senza limiti: prova di carteggio e 20 quiz base; con l’abilitazione alla vela, che Timonieri e Comandanti scelgono all’inizio, si aggiunge il quiz vela: 5 quesiti, al massimo 1 errore, 15 minuti). Nel Soccorso in mare si vince tutti insieme riportando il naufrago in porto prima che la tempesta arrivi a ${STORMMAX}.</p>
  <h4>Il turno</h4><p>Tira il dado: sono i punti di navigazione. Ogni tratto costa secondo l'andatura rispetto al vento: <b>poppa, lasco e traverso 1</b>, <b>bolina 2</b>, <b>controvento a motore 3</b>. In altura, con vento forte, +1; con burrasca, +2. Fermati quando vuoi: si risolve solo la casella d'arrivo.</p>
  <h4>Le caselle</h4><p><b>Colorate</b>: domanda della materia. <b>Boe</b>: domanda per la bandiera; se sbagli, al turno dopo puoi riprovare. <b>Onde scure</b>: Bollettino del mare (in altura più duro). <b>Cime</b>: sfida dei nodi. <b>Acqua libera</b>: niente.</p>
  <h4>Rispondono tutti</h4><p>Ogni domanda la giocano tutti, in segreto e a tempo. Conta la risposta di chi è di turno; chi altro indovina guadagna 1 Vento in tasca (un punto extra). Risposta giusta di turno: +1 Vento in tasca, +2 in altura. Salvagente: dopo un errore, una seconda domanda.</p>
@@ -1499,8 +1500,8 @@ function carteggioCarta(lvl){
 // ---------- modalità Tavolo: tabellone di carta, l'app fa da mazziere ----------
 function tavolo(){readSetup();const pl=setupRows.filter(r=>!r.remote);
  G={tavolo:true,mode:"tavolo",exam:$("#exs").value,qset:$("#qset").value,timer:+$("#tmr").value,decks:{},log:[],newB:[],mod:{},alt:[],ev:[],talt:false,cur:0,
-  pl:pl.map((r,i)=>({name:r.name,lvl:r.lvl,col:r.col||BOATCOL[i],vento:0,salv:99,bot:false,misDone:true,st:{ok:0,tot:0,streak:0,sc:0,inc_ok:0,nodi_ok:0,alt_ok:0,fuori_ok:0,tratti_max:0,vento_usati:0,flags_alt:0,cat1:0,cat3:0}}))};
- G.pl.forEach(p=>{const r=lbP(p.name);r.last=Date.now();r.lvl=p.lvl});lbSave();ac();SFX.bell();
+  pl:pl.map((r,i)=>({name:r.name,lvl:r.lvl,vela:!!r.vela&&r.lvl>=2,col:r.col||BOATCOL[i],vento:0,salv:99,bot:false,misDone:true,st:{ok:0,tot:0,streak:0,sc:0,inc_ok:0,nodi_ok:0,alt_ok:0,fuori_ok:0,tratti_max:0,vento_usati:0,flags_alt:0,cat1:0,cat3:0}}))};
+ G.pl.forEach(p=>{const r=lbP(p.name);r.last=Date.now();r.lvl=p.lvl;r.vela=p.vela});lbSave();ac();SFX.bell();
  $("#setup").style.display="none";$("#tavolo").classList.add("on");renderTavolo();window.scrollTo(0,0)}
 function renderTavolo(){if(!G||!G.tavolo)return;const p=G.pl[G.cur],nx=G.pl[(G.cur+1)%G.pl.length],lv=Math.min(3,p.lvl+(G.talt?1:0));
  const nq=G.qset==="min"?(lv===1?QUIZ_MIN.L1.length:QUIZ_MIN.L2.length+(lv===3?QUIZ_MIN.V.length:0)):null;
@@ -1529,7 +1530,7 @@ function tCarteggio(){const p=P(),Q=carteggioCarta(p.lvl),ord=shuffle([0,1,2]);
 function tEsame(){const p=P();
  if(G.exam==="ufficiale")return esameVero(p.name,p.lvl,r=>{closeModal();if(r!==null){G.log.unshift(`${p.name}: esame ${r?"superato":"non superato"}`);banner(r?`${p.name} è promosso!`:`${p.name} non passa: riprova al prossimo turno`);if(r)G.win=p.name}renderTavolo()});
  const cats=shuffle([0,1,2,3,4,5,6]).slice(0,5);let k=0,err=0;
- const next=()=>{if(k>=5||err>1){const ok=err<=1;G.log.unshift(`${p.name}: esame ${ok?"superato":"non superato"} (${err} errori)`);banner(ok?`${p.name} è promosso!`:`${p.name} non passa: riprova al prossimo turno`);if(ok){G.win=p.name;SFX.win();confetti(BOATCOL)}renderTavolo();return}
+ const next=()=>{if(k>=5||err>1){if(err<=1&&p.vela&&!p.velaOk){return provaVela(p,v=>{if(v){p.velaOk=true;next()}else{p.velaOk=false;G.log.unshift(`${p.name}: quiz vela non superato`);banner(`${p.name} non passa il quiz vela: riprova al prossimo turno`);renderTavolo()}})}const ok=err<=1;p.velaOk=false;G.log.unshift(`${p.name}: esame ${ok?"superato":"non superato"} (${err} errori)`);banner(ok?`${p.name} è promosso!`:`${p.name} non passa: riprova al prossimo turno`);if(ok){G.win=p.name;SFX.win();confetti(BOATCOL)}renderTavolo();return}
   k++;quiz({cat:cats[k-1],lvl:p.lvl,solo:true,noSalv:true,title:`Esame in Capitaneria · ${k} di 5`},r=>{if(!r)err++;next()})};next()}
 function tFine(){openModal(`<div class="qh" style="background:#0c2a3a"><h3>Fine partita</h3></div><div class="qb"><p class="qt">Chi ha vinto?</p><div class="steps">${G.pl.map((q,i)=>`<button data-i="${i}" ${G.win===q.name?'class="done"':""}>${esc(q.name)}</button>`).join("")}<button data-i="-1">Nessuno</button></div><p class="lvl">La partita viene annotata nel libro di bordo di tutti.</p></div>`);
  document.querySelectorAll(".steps button").forEach(b=>b.onclick=()=>{const w=+b.dataset.i;G.pl.forEach((q,i)=>{const r=lbP(q.name);r.partite++;r.last=Date.now();if(i===w)r.vittorie++;r.stelle=(r.stelle||0)+(i===w?3:1)+(q.st.ok>=5?1:0)});lbSave();G.pl.forEach(q=>checkBrevetti(q.name));closeModal();tEsci()})}
@@ -1557,6 +1558,10 @@ function ripasso(name,lvl){const R=lbP(name);lvl=lvl||R.lvl||2;const base=lvl===
 // ---------- vista classe: i quiz più sbagliati ----------
 function quizDifficili(ps){const n={};ps.forEach(r=>[...new Set(r.wrong||[])].forEach(id=>{n[id]=(n[id]||0)+1}));
  return Object.entries(n).filter(([id])=>qById(id)).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([id,k])=>({x:qById(id),k}))}
+
+// ---------- quiz vela in Capitaneria: 5 affermazioni ufficiali vero o falso, al massimo 1 errore ----------
+function provaVela(p,cb){const L=shuffle(QUIZ_MIN.V.slice()).slice(0,5);let k=0,err=0;
+ const next=()=>{if(k>=5||err>1)return cb(err<=1);const Q=mini(L[k]);k++;quiz({cat:6,lvl:p.lvl,solo:true,noSalv:true,Q,title:`Quiz vela · ${k} di 5`},r=>{if(!r)err++;next()})};next()}
 
 // ---------- server gratuito (Supabase): classifica della Rotta del giorno e classe online ----------
 let SUPC=null;
